@@ -1,0 +1,7 @@
+// 앱 파일만 다룬다. 다른 사이트로는 아무것도 보내거나 받지 않는다
+const C="photo-2";
+self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(["./","manifest.json","icon-180.png","icon-512.png"])))});
+self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith("photo-")&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
+self.addEventListener("fetch",e=>{const r=e.request;
+  if(r.method!=="GET"||new URL(r.url).origin!==location.origin)return;
+  e.respondWith(fetch(r).then(a=>{if(a.ok){const k=a.clone();e.waitUntil(caches.open(C).then(c=>c.put(r,k)).catch(()=>{}))}return a}).catch(()=>caches.match(r).then(a=>a||Response.error())))});
