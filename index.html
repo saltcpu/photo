@@ -2,9 +2,9 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>사진 보정</title>
-<meta name="claude:search" content="휴대폰 사진을 가져와 수평과 수직을 맞추고 밝기와 색을 보정해 저장하는 사진 편집 앱. 가져온 사진을 한눈에 보고, 검은 편집 화면 아래쪽에서 프리셋, 맞추기, 자르기, 보정을 고른다. 라이트룸과 비슷한 간단한 사진 편집기, photo editor.">
+<meta name="claude:search" content="휴대폰 사진을 가져와 수평과 수직을 맞추고 밝기와 색을 보정해 저장하는 사진 편집 앱. 가져온 사진을 한눈에 보고, 검은 편집 화면 아래쪽에서 프리셋, 맞추기, 자르기, 제거, 보정을 고른다. 라이트룸과 비슷한 간단한 사진 편집기, photo editor.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#000000">
@@ -14,12 +14,12 @@
 <meta name="referrer" content="no-referrer">
 <style>
 :root{--bg:#000;--bar:#1c1c1e;--up:#2c2c2f;--line:#48484d;--soft:#b4b4ba;--blue:#2f6fe0;color-scheme:dark}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+*{touch-action:pan-x pan-y;box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--bg);color:#fff;word-break:keep-all;font:16px/1.45 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 h1,h2,p{margin:0}h1,h2{font-weight:500}b{font-weight:500}
-button{font:inherit;font-weight:500;color:#fff;background:var(--up);border:0;border-radius:12px;min-height:48px;padding:8px 16px;cursor:pointer;touch-action:manipulation}
+button{font:inherit;font-weight:500;color:#fff;background:var(--up);border:0;border-radius:12px;min-height:48px;padding:8px 16px;cursor:pointer}
 button:disabled{opacity:.35;cursor:default}
 button.k{background:var(--blue)}button.k:active{background:#245bbd}
 svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;width:26px;height:26px;flex:none}
@@ -33,17 +33,19 @@ svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-l
 #bar>div{display:flex;padding:0 4px}
 #cmp{touch-action:none}
 #hist{display:block;width:min(70%,300px);height:52px;margin:0 16px 4px}
-#stage{flex:1;min-height:0;position:relative;display:grid;place-items:center;overflow:hidden}
+#stage,#stage *{touch-action:none}#stage{flex:1;min-height:0;position:relative;display:grid;place-items:center;overflow:hidden}
 #view{position:relative;line-height:0;overflow:hidden}
 #view canvas{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#over{touch-action:none}#over.draw{cursor:crosshair}
+#over.draw{cursor:crosshair}
+#fit{position:absolute;z-index:2;right:10px;top:6px;min-height:44px;padding:4px 14px;border-radius:22px;background:rgba(28,28,30,.85);font-variant-numeric:tabular-nums}
 #msg{position:absolute;z-index:2;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);background:var(--up);border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:15px}
 
 #ctl{background:var(--bar);padding-bottom:env(safe-area-inset-bottom)}
 #dial{position:relative;height:64px;max-width:640px;margin:auto;touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
 #dial canvas{display:block;width:100%;height:100%}
 #dial button{position:absolute;left:50%;top:0;transform:translateX(-50%);min-height:32px;padding:2px 14px;background:none;font-weight:400;font-variant-numeric:tabular-nums}
-#panel{padding:8px 16px 4px}
+#panel,#size{padding:8px 16px 4px}
+#size input::-webkit-slider-runnable-track{background:#77777e}
 .sl{display:grid;grid-template-columns:112px 1fr 56px;align-items:center;gap:8px;max-width:640px;margin:auto}
 .sl label{font-size:15px}
 .sl button{background:none;min-height:44px;padding:0;text-align:right;font-weight:400;font-variant-numeric:tabular-nums}
@@ -102,16 +104,18 @@ dialog img{display:block;max-width:100%;max-height:46dvh;margin:12px auto;-webki
     <div id="bar"><button id="lib" aria-label="모든 사진으로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div><button id="undo" aria-label="되돌리기" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10H9"/></svg></button><button id="cmp" aria-label="누르는 동안 원본 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button id="down" aria-label="저장하기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 11l4.500 4.500L16.500 11M5 20h14"/></svg></button></div></div>
     <canvas id="hist" aria-hidden="true"></canvas>
-    <div id="stage"><div id="view"><canvas id="pic"></canvas><canvas id="over"></canvas></div><div id="msg" role="status" hidden></div></div>
+    <div id="stage"><div id="view"><canvas id="pic"></canvas><canvas id="over"></canvas></div><button id="fit" hidden></button><div id="msg" role="status" hidden></div></div>
   </div>
   <div id="ctl">
     <div id="panel" hidden><div data-p="light"></div><div data-p="color"></div><div data-p="fx"></div><div data-p="geo"></div></div>
     <div id="dial" role="slider" tabindex="0" aria-label="각도" aria-valuemin="-45" aria-valuemax="45"><canvas></canvas><button id="v-roll" tabindex="-1" aria-label="각도를 0으로">0.00°</button></div>
+    <div id="size" hidden></div>
     <div class="row" data-t="look" id="looks"></div>
     <div class="row" data-t="fix"><button data-auto="v"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20V7h12v13M3 20h18M10 11h4M10 15h4"/></svg>수평·수직</button><button data-auto="r"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h18M5 11l14-4" /><path d="M12 18v2"/></svg>수평만</button><button data-auto="f"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 4v8L4 20z"/></svg>정면으로</button><hr><button id="draw" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/></svg>선 긋기</button><button data-o="geo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>원근</button></div>
     <div class="row" data-t="crop"><div id="ratio" style="display:contents"></div><hr><button id="rot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 11-2.500-5.400M17 2v5h-5"/></svg>돌리기</button></div>
     <div class="row" data-t="adj"><button id="auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5H4v14h16v-8M4 16l4-4 4 4 2-2 6 4M18 2v6M15 5h6"/></svg>자동</button><hr><button data-o="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/></svg>밝기</button><button data-o="color"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14V5a2 2 0 014 0v9a4 4 0 11-4 0zM12 9v8"/></svg>색상</button><button data-o="fx"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/><circle cx="12" cy="12" r="5"/></svg>효과</button></div>
-    <div id="tabs" role="tablist"><button role="tab" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="10" r="6"/><circle cx="15" cy="14" r="6"/></svg>프리셋</button><button role="tab" data-go="fix"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/><path d="M4 12h16M12 4v16"/></svg>맞추기</button><button role="tab" data-go="crop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v15h15M2 7h15v15"/></svg>자르기</button><button role="tab" data-go="adj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>보정</button></div>
+    <div class="row" data-t="heal"><button id="spot" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="1.500"/></svg>잡티 제거</button><hr><button id="unheal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 107-7H6M9 2L6 5l3 3"/></svg>지운 것 모두 되살리기</button></div>
+    <div id="tabs" role="tablist"><button role="tab" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="10" r="6"/><circle cx="15" cy="14" r="6"/></svg>프리셋</button><button role="tab" data-go="fix"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16"/><path d="M4 12h16M12 4v16"/></svg>맞추기</button><button role="tab" data-go="crop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v15h15M2 7h15v15"/></svg>자르기</button><button role="tab" data-go="heal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19L4 14l9-9 7 7-7 7zM9 19h11M8.500 9.500l7 7"/></svg>제거</button><button role="tab" data-go="adj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>보정</button></div>
   </div>
   <input type="file" id="file" accept="image/*" multiple hidden><input type="file" id="sd" multiple hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden>
 </div>
@@ -151,6 +155,7 @@ const LOOKS=[["원본",{}],["자동",null],["맑게",{exp:12,con:10,hl:-20,sh:20
 const RATIO=[["원본",0],["자유",-1],["1:1",1],["4:5",4/5],["9:16",9/16],["16:9",16/9]];
 const zeroC=()=>Object.fromEntries(COL.map(c=>[c[0],0])), zeroA=()=>({roll:0,pitch:0,yaw:0});
 let src=null,prev=null,name="사진",exif=null,segs=null,guides=[],base=null,drag=null,drawing=false,comparing=false;
+let zoom={k:1,x:0,y:0},zooming=false,whole=null,fixes=[],stroke=null; // 확대한 정도와 가운데 자리, 지운 자리들
 let crop=null,pressing=false,plain=false,prevMul=1; // crop: 직접 정한 자르기 틀
 let A=zeroA(),C=zeroC(),ratio=0,look="원본",mode="",turns=0,files=[],now=null,tab="adj",opened="",past=[],mini=null,frame=null,cache=null,out=null;
 
@@ -201,12 +206,12 @@ function wide(m){const q=quad(m),X=q.map(p=>p[0]),Y=q.map(p=>p[1]),x=Math.min(..
 
 // 결과의 y0~y1 줄을 채운다
 function warp(S,D,W,H,y0,y1,m,box){
-  const L=Math.max(S.w,S.h),sw=S.w,sh=S.h,sd=S.data,du=box.w/W,dv=box.h/H;
+  const L=S.L||Math.max(S.w,S.h),sw=S.w,sh=S.h,ox=S.cx??sw/2,oy=S.cy??sh/2,sd=S.data,du=box.w/W,dv=box.h/H;
   for(let y=y0;y<y1;y++){
     const v=box.y+(y+.5)*dv;let o=(y-y0)*W*4;
     for(let x=0;x<W;x++,o+=4){
       const u=box.x+(x+.5)*du,z=(m[2]*u+m[5]*v)/F+m[8];
-      let X=((m[0]*u+m[3]*v+m[6]*F)/z)*L+sw/2-.5,Y=((m[1]*u+m[4]*v+m[7]*F)/z)*L+sh/2-.5;
+      let X=((m[0]*u+m[3]*v+m[6]*F)/z)*L+ox-.5,Y=((m[1]*u+m[4]*v+m[7]*F)/z)*L+oy-.5;
       if(X<-1||Y<-1||X>sw||Y>sh){D[o]=D[o+1]=D[o+2]=D[o+3]=255;continue}
       X=X<0?0:X>sw-1?sw-1:X;Y=Y<0?0:Y>sh-1?sh-1:Y;
       const xi=X|0,yi=Y|0,fx=X-xi,fy=Y-yi,i=(yi*sw+xi)*4,r=xi<sw-1?4:0,b=yi<sh-1?sw*4:0;
@@ -320,26 +325,26 @@ function baseMap(D,W,H){
     o[y*w+x]=t/q}
   return{w,h,o};
 }
-function color(I,O,W,H,y0,y1,T,M){
+function color(I,O,W,H,y0,y1,T,M,V=[0,0,1,1]){ // V: 전체에서 지금 그리는 부분(왼쪽, 위, 너비, 높이)
   const{R,G,B,L,gain,cur,sat,vib,clar,vig}=T,row=new Float32Array(M.w);
   for(let y=y0;y<y1;y++){
-    const fy=Math.max(0,Math.min(M.h-1.001,(y+.5)*M.h/H-.5)),j=fy|0,q=fy-j;
+    const fy=Math.max(0,Math.min(M.h-1.001,(V[1]+(y+.5)/H*V[3])*M.h-.5)),j=fy|0,q=fy-j;
     for(let i=0;i<M.w;i++)row[i]=M.o[j*M.w+i]*(1-q)+M.o[(j+1)*M.w+i]*q;
     let p=(y-y0)*W*4;
     for(let x=0;x<W;x++,p+=4){
-      const fx=Math.max(0,Math.min(M.w-1.001,(x+.5)*M.w/W-.5)),i=fx|0,m=(row[i]+(row[i+1]-row[i])*(fx-i))|0,g=gain[m];
+      const fx=Math.max(0,Math.min(M.w-1.001,(V[0]+(x+.5)/W*V[2])*M.w-.5)),i=fx|0,m=(row[i]+(row[i+1]-row[i])*(fx-i))|0,g=gain[m];
       let r=R[I[p]]*g,e=G[I[p+1]]*g,b=B[I[p+2]]*g;
       if(clar){const l=r*.3+e*.59+b*.11,z=l<1?clar*(l-L[m]*g)*4*l*(1-l):0;r+=z;e+=z;b+=z}
       r=cur[(r<0?0:r>1?1:r)*1024|0];e=cur[(e<0?0:e>1?1:e)*1024|0];b=cur[(b<0?0:b>1?1:b)*1024|0];
       const l=r*.3+e*.59+b*.11,hi=r>e?(r>b?r:b):(e>b?e:b),lo=r<e?(r<b?r:b):(e<b?e:b);
       const f=Math.max(0,sat*(1+vib*(1-(hi>0?(hi-lo)/hi:0))));
-      let q8=255;if(vig){const X=(2*x+1)/W-1,Y=(2*y+1)/H-1;q8*=2**(-1.5*vig*smooth(.15,1,(X*X+Y*Y)/2))}
+      let q8=255;if(vig){const X=2*(V[0]+(x+.5)/W*V[2])-1,Y=2*(V[1]+(y+.5)/H*V[3])-1;q8*=2**(-1.5*vig*smooth(.15,1,(X*X+Y*Y)/2))}
       O[p]=(l+(r-l)*f)*q8+.5;O[p+1]=(l+(e-l)*f)*q8+.5;O[p+2]=(l+(b-l)*f)*q8+.5;O[p+3]=255;
     }
   }
 }
 function autoColor(){ // 밝기 분포와 회색에 가까운 부분의 색을 재서 막대 값을 정한다
-  const D=cache.data,h=new Uint32Array(256),t=[0,0,0];let n=0,g=0;
+  const D=(zoom.k>1&&frame?.V?overall(frame.m,frame.fr):cache).data,h=new Uint32Array(256),t=[0,0,0];let n=0,g=0;
   for(let i=0;i<D.length;i+=16){const r=D[i],e=D[i+1],b=D[i+2],l=r*.3+e*.59+b*.11,hi=Math.max(r,e,b),lo=Math.min(r,e,b);h[l|0]++;n++;
     if(l>60&&hi<248&&hi-lo<hi*.3){t[0]+=lin(r/255);t[1]+=lin(e/255);t[2]+=lin(b/255);g++}}
   const at=p=>{let t=0;for(let i=0;i<256;i++){t+=h[i];if(t>=n*p)return i/255}return 1},cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
@@ -378,25 +383,43 @@ function render(){
   off("#looks button",(b,i)=>b.setAttribute("aria-pressed",LOOKS[i][0]===look));
   off("#ratio button",(b,i)=>b.setAttribute("aria-pressed",RATIO[i][1]===ratio));
   off("[data-auto]",b=>b.setAttribute("aria-pressed",b.dataset.auto===mode));
-  $("auto").setAttribute("aria-pressed",look==="자동");$("undo").disabled=!past.length;
+  $("auto").setAttribute("aria-pressed",look==="자동");$("undo").disabled=!past.length;$("unheal").disabled=!fixes.length;
   off("[data-o]",b=>{const o=b.dataset.o;b.setAttribute("aria-expanded",o===opened);b.classList.toggle("dot",o==="geo"?GEO.some(g=>Math.abs(A[g[0]])>.05):did(o))});
-  const used={look:look&&look!=="원본"&&look!=="자동",fix:bent,crop:ratio||turns||crop,adj:Object.keys(GROUP).some(did)};
+  const used={heal:fixes.length,look:look&&look!=="원본"&&look!=="자동",fix:bent,crop:ratio||turns||crop,adj:Object.keys(GROUP).some(did)};
   off("[data-go]",b=>{const t=b.dataset.go;b.setAttribute("aria-selected",t===tab);b.classList.toggle("dot",!!used[t])});
   if(!src)return;
-  const m=matrix(comparing?zeroA():A),cropping=tab==="crop"&&!comparing&&!plain,fr=frameBox(m),box=cropping?wide(m):fr;
+  const m=matrix(comparing?zeroA():A),cropping=tab==="crop"&&!comparing&&!plain,fr=frameBox(m);let box=cropping?wide(m):fr;
   if(!cropping&&!comparing){const want=Math.min(2,1/Math.max(fr.w,fr.h));if(want>prevMul*1.25&&PREVIEW*prevMul<Math.max(src.width,src.height))setPrev(want)} // 작게 잘라도 흐리지 않게
-  const st=$("stage"),k=Math.min(st.clientWidth/box.w,(st.clientHeight-8)/box.h);
-  if(k<=0)return;
+  const st=$("stage"),fit=Math.min(st.clientWidth/box.w,(st.clientHeight-8)/box.h);
+  if(fit<=0)return;
+  const big=!cropping&&!plain&&zoom.k>1,k=big?fit*zoom.k:fit;let V;
+  if(big){ // 화면에 보이는 부분만 그린다
+    const w=Math.min(fr.w,st.clientWidth/k),h=Math.min(fr.h,(st.clientHeight-8)/k),at=(c,a,l,s)=>Math.max(a,Math.min(a+l-s,c-s/2));
+    box={x:at(zoom.x,fr.x,fr.w,w),y:at(zoom.y,fr.y,fr.h,h),w,h};if(!comparing){zoom.x=box.x+w/2;zoom.y=box.y+h/2}
+    V=[(box.x-fr.x)/fr.w,(box.y-fr.y)/fr.h,w/fr.w,h/fr.h]}
+  $("fit").hidden=!big;$("fit").textContent=Math.round(zoom.k*100)+"%";$("fit").setAttribute("aria-label",`${Math.round(zoom.k*100)}% 확대됨. 눌러서 전체 보기`);
   const cw=Math.max(1,Math.round(box.w*k)),ch=Math.max(1,Math.round(box.h*k));
   $("view").style.width=cw+"px";$("view").style.height=ch+"px";
   const q=Math.min(devicePixelRatio||1,PREVIEW/Math.max(cw,ch)),W=Math.max(2,Math.round(cw*q)),H=Math.max(2,Math.round(ch*q));
-  const key=[W,H,...m,box.x,box.y,box.w,box.h].join();
-  if(!cache||cache.key!==key){const data=new Uint8ClampedArray(W*H*4);warp(prev,data,W,H,0,H,m,box);cache={key,W,H,data,map:baseMap(data,W,H)}}
+  const sharp=big&&!zooming&&k*q>Math.max(prev.w,prev.h)*1.05,key=[W,H,sharp,...m,box.x,box.y,box.w,box.h].join();
+  if(!cache||cache.key!==key){const data=new Uint8ClampedArray(W*H*4);warp(sharp?piece(m,box,k*q):prev,data,W,H,0,H,m,box);cache={key,W,H,data,map:big?overall(m,fr).map:baseMap(data,W,H)}}
   const c=$("pic");if(c.width!==W||c.height!==H){c.width=W;c.height=H}
   const im=new ImageData(W,H);
-  if(comparing)im.data.set(cache.data);else color(cache.data,im.data,W,H,0,H,cropping?{...tables(C),vig:0}:tables(C),cache.map);
+  if(comparing)im.data.set(cache.data);else color(cache.data,im.data,W,H,0,H,cropping?{...tables(C),vig:0}:tables(C),cache.map,V);
   c.getContext("2d").putImageData(im,0,0);
-  frame={m,box,cw,ch,crop:cropping?fr:null};overlay();histogram(im.data);
+  frame={m,box,cw,ch,fr,V,fit,k,crop:cropping?fr:null};overlay();histogram(im.data);
+}
+function overall(m,fr){ // 확대했을 때도 밝기 지도와 자동 보정은 사진 전체를 보고 정한다
+  const key=[...m,fr.x,fr.y,fr.w,fr.h].join();
+  if(whole?.key!==key){const q=600/Math.max(fr.w,fr.h),W=Math.max(2,Math.round(fr.w*q)),H=Math.max(2,Math.round(fr.h*q)),data=new Uint8ClampedArray(W*H*4);warp(prev,data,W,H,0,H,m,fr);whole={key,data,map:baseMap(data,W,H)}}
+  return whole;
+}
+function piece(m,box,s){ // 확대한 부분만 원본에서 읽어 또렷하게
+  const L=Math.max(src.width,src.height),q=[[0,0],[1,0],[1,1],[0,1]].map(p=>inv(m,box.x+box.w*p[0],box.y+box.h*p[1])),X=q.map(p=>p[0]*L+src.width/2),Y=q.map(p=>p[1]*L+src.height/2);
+  const x=Math.max(0,Math.floor(Math.min(...X))-3),y=Math.max(0,Math.floor(Math.min(...Y))-3),w=Math.min(src.width,Math.ceil(Math.max(...X))+3)-x,h=Math.min(src.height,Math.ceil(Math.max(...Y))+3)-y;
+  const g=Math.min(1,s*1.2/L,2400/Math.max(w,h)),W=Math.max(1,Math.round(w*g)),H=Math.max(1,Math.round(h*g)),c=document.createElement("canvas");c.width=W;c.height=H;
+  const t=c.getContext("2d",{willReadFrequently:true});t.imageSmoothingQuality="high";t.drawImage(src,x,y,w,h,0,0,W,H);
+  return{w:W,h:H,data:t.getImageData(0,0,W,H).data,L:L*g,cx:(src.width/2-x)*W/w,cy:(src.height/2-y)*H/h};
 }
 function histogram(D){ // 빨강·초록·파랑이 밝기마다 얼마나 있는지
   const c=$("hist");if(c.hidden)return;const N=64,h=[0,1,2].map(()=>new Float32Array(N+2));
@@ -408,8 +431,10 @@ function histogram(D){ // 빨강·초록·파랑이 밝기마다 얼마나 있�
 }
 function overlay(){
   const{m,box,cw,ch}=frame,c=$("over"),d=devicePixelRatio||1;c.width=cw*d;c.height=ch*d;
-  if(comparing||plain||!frame.crop&&tab!=="fix")return;
+  if(comparing||plain||!frame.crop&&tab!=="fix"&&!stroke)return;
   const x=c.getContext("2d");x.scale(d,d);
+  if(stroke){x.lineCap=x.lineJoin="round";x.beginPath();stroke.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.lineTo(...stroke.at(-1));
+    x.globalAlpha=.55;x.strokeStyle="#fff";x.lineWidth=brush*2+3;x.stroke();x.strokeStyle="#2f6fe0";x.lineWidth=brush*2;x.stroke();return}
   const thin=(X,Y,w,h,n)=>{for(const[col,o]of[["rgba(0,0,0,.25)",.5],["rgba(255,255,255,.6)",0]]){x.strokeStyle=col;x.lineWidth=.5;x.beginPath();
     for(let i=1;i<n;i++){const a=X+w*i/n+o,b=Y+h*i/n+o;x.moveTo(a,Y);x.lineTo(a,Y+h);x.moveTo(X,b);x.lineTo(X+w,b)}x.stroke()}};
   if(frame.crop){const f=onScreen(),q=quad(m).map(p=>[(p[0]-box.x)/box.w*cw,(p[1]-box.y)/box.h*ch]);
@@ -444,7 +469,7 @@ function say(t,keep){clearTimeout(timer);($("gal").hidden?$("stage"):$("gal")).a
 const rest=()=>new Promise(r=>setTimeout(r,40));
 function go(t){
   tab=t;opened="";if(t!=="fix")setDraw(false);
-  document.querySelectorAll(".row").forEach(r=>r.hidden=r.dataset.t!==t);$("dial").hidden=t!=="fix"&&t!=="crop";$("hist").hidden=t==="fix"||t==="crop";
+  document.querySelectorAll(".row").forEach(r=>r.hidden=r.dataset.t!==t);$("dial").hidden=t!=="fix"&&t!=="crop";$("size").hidden=t!=="heal";$("over").classList.toggle("draw",t==="heal");$("hist").hidden=t!=="look"&&t!=="adj";
   openPanel("");if(t==="look"){render();drawLooks()}
 }
 function openPanel(p){opened=p;$("panel").hidden=!p;document.querySelectorAll("[data-p]").forEach(d=>d.hidden=d.dataset.p!==p);paint()}
@@ -456,12 +481,12 @@ function drawLooks(){ // 프리셋마다 지금 사진으로 작은 미리보기
 }
 function setDraw(v){drawing=v;$("draw").setAttribute("aria-pressed",v);$("over").classList.toggle("draw",v)}
 /* 되돌리기: 바꾸기 직전의 상태를 쌓아 둔다 */
-const snap=()=>({A:{...A},C:{...C},ratio,look,mode,turns,guides:[...guides],base,crop:crop&&{...crop}});
+const snap=()=>({A:{...A},C:{...C},ratio,look,mode,turns,guides:[...guides],base,crop:crop&&{...crop},fixes});
 const mark=()=>{past.push(snap());if(past.length>60)past.shift()};
 function undo(){
   const s=past.pop();if(!s)return;
   const n=(s.turns-turns+4)%4;if(n){let c=src;for(let i=0;i<n;i++)c=turn(c);useSource(c)}
-  ({A,C,ratio,look,mode,turns,guides,base,crop}=s);paint();
+  ({A,C,ratio,look,mode,turns,guides,base,crop}=s);setFixes(s.fixes);paint();
 }
 
 /* ---------- 촬영 정보(날짜·위치) 옮겨 담기 ---------- */
@@ -552,7 +577,7 @@ function rawOrient(a){
 
 /* ---------- 열기와 저장 ---------- */
 async function decode(blob){const url=URL.createObjectURL(blob);try{const im=new Image();im.src=url;await im.decode();return im}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}}
-function turn(s){const c=document.createElement("canvas");c.width=s.height;c.height=s.width;const x=c.getContext("2d");x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(s,0,0);s.width=s.height=1;return c}
+function turn(s){const c=document.createElement("canvas");c.width=s.height;c.height=s.width;const x=c.getContext("2d");x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(s,0,0);x.setTransform(1,0,0,1,0,0);s.width=s.height=1;return c}
 
 /* ---------- 모든 사진: 가져온 사진을 이 기기 안(브라우저 저장소)에만 보관 ----------
    info에는 목록에 필요한 것만, file에는 원본을 따로 넣어 목록이 빨리 열리게 한다 */
@@ -564,7 +589,7 @@ async function store(mode,work){const d=await db;return new Promise((ok,no)=>{co
   t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)})}
 const infoOf=i=>({id:i.id,name:i.name,size:i.size,ar:i.ar,thumb:i.thumb,edit:i.edit});
 const fileOf=async i=>i.file||await store("readonly",(a,f)=>f.get(i.id));
-const touched=e=>!!e&&(KEYS.some(k=>Math.abs(e.A[k])>.05)||COL.some(c=>e.C[c[0]])||!!e.ratio||!!e.turns||!!e.crop);
+const touched=e=>!!e&&(KEYS.some(k=>Math.abs(e.A[k])>.05)||COL.some(c=>e.C[c[0]])||!!e.ratio||!!e.turns||!!e.crop||!!e.fixes?.length);
 const small=c=>{const k=Math.min(1,480/Math.max(c.width||c.naturalWidth,c.height||c.naturalHeight)),n=document.createElement("canvas");
   n.width=Math.max(1,Math.round((c.naturalWidth||c.width)*k));n.height=Math.max(1,Math.round((c.naturalHeight||c.height)*k));
   const x=n.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,n.width,n.height);x.imageSmoothingQuality="high";x.drawImage(c,0,0,n.width,n.height);return n};
@@ -572,8 +597,9 @@ async function setThumb(i,c){const ar=c.width/c.height,b=await new Promise(r=>c.
 function renderPlain(){plain=true;render();plain=false} // 자르기 화면이어도 완성된 모습으로 그린다
 function keepEdits(){ // 지금 고치던 내용과 보정된 작은 그림을 남긴다
   if(!now||!src)return Promise.resolve();
-  const i=now;comparing=false;renderPlain();i.edit=snap();
-  return setThumb(i,small($("pic"))).then(()=>{if(i.saved&&!i.gone&&files.includes(i))return store("readwrite",a=>{a.put(infoOf(i))})}).catch(()=>{});
+  const i=now;compare(false);renderPlain();i.edit=snap();
+  const wait=[];i.edit.fixes=fixes.map(({t,x,y,w,h,W,H,ready})=>{const o={t,x,y,w,h,W,H};wait.push(ready.then(b=>{o.blob=b}));return o});
+  return setThumb(i,small($("pic"))).then(()=>Promise.all(wait)).then(()=>{if(i.saved&&!i.gone&&files.includes(i))return store("readwrite",a=>{a.put(infoOf(i))})}).catch(()=>{});
 }
 let ready=false,picking=false,chosen=new Set(),busy=false,todo=[],opening=null,lost=0,bad=[],cut=0;
 function tile(i){
@@ -630,12 +656,12 @@ async function remove(l){
   for(const i of l)i.gone=true;
   try{await drop(l)}catch(e){if(l.some(i=>i.saved)){for(const i of l)i.gone=false;return say("사진을 빼지 못했습니다. 다시 해 보세요.")}}
   files=files.filter(i=>!l.includes(i));for(const i of l)if(i.url)URL.revokeObjectURL(i.url);
-  if(l.includes(now)){now=src=prev=exif=cache=null;segs=null;guides=[];A=zeroA();C=zeroC();ratio=0;look="원본";mode="";turns=0;crop=null;past=[];mini=null}
+  if(l.includes(now)){now=src=prev=exif=cache=null;segs=null;guides=[];A=zeroA();C=zeroC();ratio=0;look="원본";mode="";turns=0;crop=null;past=[];mini=null;fixes=[]}
   setPicking(false);list();say(`${l.length}장을 뺐습니다.`);
 }
 function setPrev(q){const k=Math.min(1,PREVIEW*q/Math.max(src.width,src.height));prevMul=q;
-  prev=shrink(Math.max(1,Math.round(src.width*k)),Math.max(1,Math.round(src.height*k)));cache=null}
-function useSource(c){src=c;setPrev(1);segs=null;guides=[];A=zeroA();mode="";mini=null}
+  prev=shrink(Math.max(1,Math.round(src.width*k)),Math.max(1,Math.round(src.height*k)));cache=whole=null}
+function useSource(c){src=c;zoom={k:1,x:0,y:0};setPrev(1);segs=null;guides=[];A=zeroA();mode="";mini=null}
 async function read(file){ // 사진 파일 → 그림, 돌릴 횟수, 촬영 정보
   let info="",got=null,im,spin=1,buf;try{buf=await file.arrayBuffer()}catch(e){throw Object.assign(Error("read"),{unread:true})}
   if(RAW.test(file.name)){
@@ -650,7 +676,11 @@ async function bring(item){ // 사진과 그 사진의 보정 값을 작업대�
   let c=document.createElement("canvas");c.width=Math.floor(w*k);c.height=Math.floor(h*k);
   const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality="high";x.drawImage(im,0,0,c.width,c.height);im.src="";
   const e=item.edit;
-  for(let n=o.spin+(e?.turns||0);n>0;n--)c=turn(c);
+  let at=0;const to=k=>{for(;at%4!==k;at++)c=turn(c)},done=[];for(let n=o.spin;n>0;n--)c=turn(c);
+  for(const f of e?.fixes||[]){ // 지운 자리를 차례대로 다시 얹는다
+    const p=await decode(f.blob);to(f.t);const a=c.width/f.W,b=c.height/f.H,g={t:f.t,x:Math.round(f.x*a),y:Math.round(f.y*b),w:Math.max(1,Math.round(f.w*a)),h:Math.max(1,Math.round(f.h*b)),W:c.width,H:c.height,ready:Promise.resolve(f.blob)},z=c.getContext("2d");
+    g.px=z.getImageData(g.x,g.y,g.w,g.h);z.drawImage(p,g.x,g.y,g.w,g.h);done.push(g)}
+  to(e?.turns||0);fixes=done;
   useSource(c);now=item;exif=o.got;past=[];name=item.name.replace(/\.[^.]+$/,"")||"사진";
   ({A,C,ratio,look,mode,turns,guides,base,crop=null}=e?{...e,A:{...e.A},C:{...zeroC(),...e.C},guides:[...e.guides]}:{A:zeroA(),C:zeroC(),ratio:0,look:"원본",mode:"",turns:0,guides:[],base:null});
   return o;
@@ -682,7 +712,7 @@ async function make(tell=say){
   return{place,file:new File([b],name+"_보정.jpg",{type:"image/jpeg"}),W,H};
 }
 $("save").onclick=async()=>{
-  $("sv").close();$("down").disabled=true;comparing=false;render();
+  $("sv").close();$("down").disabled=true;compare(false);render();
   try{
     out=await make();say("");
     if($("result").src)URL.revokeObjectURL($("result").src);$("result").src=URL.createObjectURL(out.file);
@@ -731,7 +761,7 @@ async function each(items,title,work){ // 한 장씩 처리하고, 멈추면 거
 async function together(job){ // 다른 사진 열기와 겹치지 않게
   if(opening||!chosen.size)return;
   const l=files.filter(i=>chosen.has(i));let free;opening=new Promise(r=>free=r);
-  try{await job(l)}finally{now=src=prev=cache=mini=exif=null;segs=null;crop=null;$("bat").close();opening=null;free();setPicking(false)}
+  try{await job(l)}finally{now=src=prev=cache=mini=exif=null;segs=null;crop=null;fixes=[];$("bat").close();opening=null;free();setPicking(false)}
 }
 const PACK=20; // 공유 창에 한 번에 넘길 사진 수
 $("saveall").onclick=()=>together(async l=>{
@@ -783,7 +813,7 @@ const setLook=i=>{mark();C=LOOKS[i][1]?{...zeroC(),...LOOKS[i][1]}:autoColor();l
 document.querySelectorAll("#looks button").forEach((b,i)=>b.onclick=()=>setLook(look===LOOKS[i][0]?0:i));
 $("auto").onclick=()=>setLook(look==="자동"?0:1);
 document.querySelectorAll("#ratio button").forEach((b,i)=>b.onclick=()=>{const v=RATIO[i][1];mark();crop=v<0?{...frameBox(matrix(A))}:null;ratio=v;paint();if(v<0)say("흰 테두리나 모서리를 끌어 자르세요.")});
-document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{go(b.dataset.go);if(b.dataset.go==="heal"&&!fixes.length)say("지울 점을 톡 누르세요. 두 손가락으로 벌리면 확대됩니다.")});
 document.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>openPanel(opened===b.dataset.o?"":b.dataset.o));
 $("undo").onclick=undo;
 $("file").onchange=$("cam").onchange=$("sd").onchange=e=>openAll([...e.target.files]);
@@ -798,7 +828,9 @@ document.querySelectorAll("[data-auto]").forEach(b=>b.onclick=async()=>{
 });
 $("rot").onclick=()=>{mark();useSource(turn(src));if(crop)crop={x:-crop.y-crop.h,y:crop.x,w:crop.h,h:crop.w};if(ratio>0)crop=null;turns=(turns+1)%4;paint()};
 $("draw").onclick=()=>{setDraw(!drawing);if(drawing)say("사진 위에서 기둥이나 수평선을 따라 그으세요.");paint()};
-const cmp=v=>{if(comparing!==v&&src){comparing=v;paint()}};
+let kept=null;
+function compare(v){if(comparing===v)return;if(v){kept=fixes;setFixes([])}else if(kept){setFixes(kept);kept=null}comparing=v} // 원본 보기에서는 지운 것도 되살린다
+const cmp=v=>{if(comparing!==v&&src){compare(v);paint()}};
 let since=0;$("cmp").onpointerdown=()=>{since=Date.now();cmp(true)};$("cmp").onclick=()=>{if(Date.now()-since<300)say("누르고 있는 동안 원본이 보입니다.")};$("cmp").onkeydown=e=>{if(e.key===" "||e.key==="Enter")cmp(true)};
 $("cmp").onkeyup=$("cmp").onblur=()=>cmp(false);$("cmp").oncontextmenu=e=>e.preventDefault();
 addEventListener("pointerup",()=>cmp(false));addEventListener("pointercancel",()=>{cmp(false);drag=null});
@@ -829,18 +861,119 @@ function drawPull(p){
   crop=f;frame.crop=f;overlay();
 }
 const over=$("over");over.oncontextmenu=e=>e.preventDefault();
-const letGo=()=>{if(pressing||pull){pressing=false;pull=null;paint()}};
-over.onpointerdown=e=>{if(e.button||drag||pull||!frame)return;const p=pos(e);
+const letGo=()=>{stroke=null;if(pressing||pull){pressing=false;pull=null;paint()}};
+over.onpointerdown=e=>{if(pull&&!e.isPrimary){const m=pull.moved;letGo();if(m)undo()}if(e.button||drag||pull||!frame||!e.isPrimary)return;const p=pos(e);
   if(tab==="crop"){pull=frame.crop&&grab(p);if(pull){over.setPointerCapture(e.pointerId);overlay()}return}
+  if(tab==="heal"){over.setPointerCapture(e.pointerId);stroke=[p];overlay();return}
   if(tab!=="fix")return;
   over.setPointerCapture(e.pointerId);if(drawing)drag={a:p,b:p};else{pressing=true;overlay()}};
-over.onpointermove=e=>{if(pull)drawPull(pos(e));else if(drag){drag.b=pos(e);overlay()}};
+over.onpointermove=e=>{if(pull)drawPull(pos(e));else if(stroke){for(const q of e.getCoalescedEvents?.()||[e])stroke.push(pos(q));overlay()}else if(drag){drag.b=pos(e);overlay()}};
 over.onpointercancel=letGo;
-over.onpointerup=()=>{letGo();if(!drag)return;const g=drag;drag=null;
+over.onpointerup=()=>{const line=stroke;letGo();if(line){if(line.length<8&&brush<30)return healStroke(line);say("지우는 중입니다…",true);return void setTimeout(()=>{healStroke(line);say("")},40)}if(!drag)return;const g=drag;drag=null;
   if(Math.hypot(g.b[0]-g.a[0],g.b[1]-g.a[1])<25){overlay();return say("조금 더 길게 그어 주세요.")}
   const{m,box,cw,ch}=frame,s=p=>inv(m,box.x+p[0]/cw*box.w,box.y+p[1]/ch*box.h);
   mark();if(!guides.length)base={...A};
   guides.push({v:isV(g),p:[...s(g.a),...s(g.b)]});A=solveGuides();mode="";paint()};
+/* 사진만 확대하고 옮기기: 두 손가락, 두 번 누르기, 마우스 휠 */
+const stage=$("stage"),fingers=new Map();let multi=false,grip=null,tapped=null;
+const spotAt=(x,y)=>{const r=over.getBoundingClientRect(),{box,cw,ch}=frame;return[box.x+(x-r.left)/cw*box.w,box.y+(y-r.top)/ch*box.h]};
+const most=()=>Math.min(12,Math.max(4,2*Math.max(src.width,src.height)/frame.fit/(devicePixelRatio||1)));
+function zoomTo(k,P,x,y){ // 사진의 P 자리가 화면의 (x,y)에 오도록
+  k=Math.max(1,Math.min(most(),k));if(k<1.03)k=1;const r=stage.getBoundingClientRect(),s=frame.fit*k;
+  zoom={k,x:P[0]-(x-r.left-r.width/2)/s,y:P[1]-(y-r.top-r.height/2)/s};paint()}
+const usable=()=>src&&frame&&tab!=="crop"&&!comparing;
+stage.addEventListener("pointerdown",e=>{
+  if(e.button||!usable()||e.target.closest("button"))return;
+  if(e.isPrimary&&!e.defaultPrevented)fingers.clear();
+  fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(fingers.size===1){grip={x:e.clientX,y:e.clientY,z:{...zoom},t:Date.now()};if(e.target!==over||tab!=="heal")stage.setPointerCapture(e.pointerId);return}
+  e.stopPropagation();multi=true;tapped=null;stroke=drag=null;pressing=false;overlay();pinch();
+},true);
+function pinch(){const[a,b]=[...fingers.values()],x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;grip={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,k:zoom.k,P:spotAt(x,y)}}
+stage.addEventListener("pointermove",e=>{
+  if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(multi){e.stopPropagation();if(fingers.size===2){const[a,b]=[...fingers.values()];zooming=true;zoomTo(grip.k*Math.hypot(a[0]-b[0],a[1]-b[1])/grip.d,grip.P,(a[0]+b[0])/2,(a[1]+b[1])/2)}return}
+  const dx=e.clientX-grip.x,dy=e.clientY-grip.y;if(Math.hypot(dx,dy)>8)grip.moved=true;
+  if(zoom.k>1&&grip.moved&&tab!=="heal"&&!drawing){zooming=true;zoom={k:zoom.k,x:grip.z.x-dx/frame.k,y:grip.z.y-dy/frame.k};paint()}
+},true);
+const lift=e=>{
+  if(!fingers.delete(e.pointerId))return;
+  if(multi){e.stopPropagation();if(fingers.size===2)pinch();if(!fingers.size)multi=false}
+  else if(e.type==="pointerup"&&!grip.moved&&tab!=="heal"&&!drawing&&Date.now()-grip.t<300){
+    if(tapped&&Date.now()-tapped.t<350&&Math.hypot(e.clientX-tapped.x,e.clientY-tapped.y)<30){tapped=null;zoom.k>1?fitAll():zoomTo(2.5,spotAt(e.clientX,e.clientY),e.clientX,e.clientY)}
+    else tapped={t:Date.now(),x:e.clientX,y:e.clientY}}
+  if(zooming&&fingers.size<2){zooming=false;paint()}
+};
+stage.addEventListener("pointerup",lift,true);stage.addEventListener("pointercancel",lift,true);
+const fitAll=()=>{zoom={k:1,x:0,y:0};paint()};$("fit").onclick=fitAll;
+let still;stage.addEventListener("wheel",e=>{if(!usable())return;e.preventDefault();zooming=true;zoomTo(zoom.k*Math.exp(-e.deltaY*(e.ctrlKey?.01:.002)),spotAt(e.clientX,e.clientY),e.clientX,e.clientY);clearTimeout(still);still=setTimeout(()=>{zooming=false;paint()},160)},{passive:false});
+addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||!usable()||!$("gal").hidden||document.querySelector("dialog[open]"))return;const k={"+":1.25,"=":1.25,"-":.8,"0":0}[e.key];if(k===undefined)return;const r=stage.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;k?zoomTo(zoom.k*k,spotAt(x,y),x,y):fitAll()});
+for(const t of["gesturestart","gesturechange"])document.addEventListener(t,e=>e.preventDefault(),{passive:false}); // 아이폰에서 화면 전체가 커지지 않게
+
+/* ---------- 잡티 제거: 둘레와 가장 비슷한 자리를 찾아 옮겨 심고 밝기를 이어 붙인다 ---------- */
+let brush=14;
+$("size").innerHTML='<div class="sl"><label for="bs">붓 크기</label><input type="range" id="bs" min="4" max="50" value="14"><output for="bs" id="bv" style="text-align:right">14</output></div>';
+$("bs").oninput=e=>{brush=+e.target.value;$("bv").textContent=brush;if(frame){const b=frame;stroke=[[b.cw/2,b.ch/2]];overlay();stroke=null}};$("bs").onchange=()=>overlay();
+function swap(f){const x=src.getContext("2d"),k=x.getImageData(f.x,f.y,f.w,f.h);x.putImageData(f.px,f.x,f.y);f.px=k}
+function setFixes(t){ // 지운 자리 목록을 t로 바꾼다. 돌리기 전에 지운 것은 그때 방향으로 돌려서 바꾼다
+  let n=0,at=turns;while(n<fixes.length&&n<t.length&&fixes[n]===t[n])n++;
+  const l=[...fixes.slice(n).reverse(),...t.slice(n)],to=k=>{for(;at!==k;at=(at+1)%4)src=turn(src)};
+  for(const f of l){to(f.t);swap(f)}to(turns);fixes=t;if(l.length){setPrev(prevMul);mini=null}
+}
+function addFix(x,y,w,h,px){ // px: 새 그림(ImageData)
+  mark();const f={t:turns,x,y,w,h,W:src.width,H:src.height,px},c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").putImageData(px,0,0);
+  f.ready=new Promise(r=>c.toBlob(b=>{c.width=c.height=1;r(b)},w*h<4e5?"image/png":"image/jpeg",.96));
+  setFixes([...fixes,f]);paint();
+}
+const segDist=(P,x,y)=>{let d=1e9;for(let i=0;i<P.length;i++){const a=P[i],b=P[i+1]||a,u=b[0]-a[0],v=b[1]-a[1],l=u*u+v*v,t=l?Math.max(0,Math.min(1,((x-a[0])*u+(y-a[1])*v)/l)):0;d=Math.min(d,(x-a[0]-u*t)**2+(y-a[1]-v*t)**2)}return Math.sqrt(d)};
+function healStroke(s){
+  if(!frame)return;const{m,box,cw,ch}=frame,L=Math.max(src.width,src.height),to=p=>{const q=inv(m,box.x+p[0]/cw*box.w,box.y+p[1]/ch*box.h);return[q[0]*L+src.width/2,q[1]*L+src.height/2]};
+  const a=to(s[0]),b=to([s[0][0]+1,s[0][1]]),r=Math.max(2,brush*Math.hypot(a[0]-b[0],a[1]-b[1]));
+  const P=[a];for(const p of s.slice(1)){const q=to(p),l=P.at(-1),d=Math.hypot(q[0]-l[0],q[1]-l[1]);for(let i=1;i<=d/r;i++)P.push([l[0]+(q[0]-l[0])*i*r/d,l[1]+(q[1]-l[1])*i*r/d])}
+  const g=Math.max(3,r*.4),pad=Math.ceil(r*7+g+4),X=P.map(p=>p[0]),Y=P.map(p=>p[1]),x0=Math.max(0,Math.floor(Math.min(...X)-pad)),y0=Math.max(0,Math.floor(Math.min(...Y)-pad)),w=Math.min(src.width,Math.ceil(Math.max(...X)+pad))-x0,h=Math.min(src.height,Math.ceil(Math.max(...Y)+pad))-y0;
+  if(w<8||h<8)return;
+  const im=src.getContext("2d").getImageData(x0,y0,w,h),Q=P.map(p=>[p[0]-x0,p[1]-y0]),bad=new Uint8Array(w*h);
+  for(const q of Q)for(let y=Math.max(0,Math.floor(q[1]-r));y<=Math.min(h-1,q[1]+r);y++)for(let x=Math.max(0,Math.floor(q[0]-r));x<=Math.min(w-1,q[0]+r);x++)if((x-q[0])**2+(y-q[1])**2<=r*r)bad[y*w+x]=1;
+  for(let i=0;i<Q.length;i+=2)patch(im.data,w,h,bad,Q.slice(i,i+3),r,g); // 길게 그은 자리는 짧게 나눠 차례로
+  const e=Math.ceil(r+g+1),bx=Math.max(0,Math.floor(Math.min(...X)-e)-x0),by=Math.max(0,Math.floor(Math.min(...Y)-e)-y0),bw=Math.min(w,Math.ceil(Math.max(...X)+e)-x0)-bx,bh=Math.min(h,Math.ceil(Math.max(...Y)+e)-y0)-by;
+  if(bw<1||bh<1)return;const cut=new ImageData(bw,bh);for(let y=0;y<bh;y++)cut.data.set(im.data.subarray(((y+by)*w+bx)*4,((y+by)*w+bx+bw)*4),y*bw*4);
+  addFix(x0+bx,y0+by,bw,bh,cut);
+}
+function patch(D,w,h,bad,P,r,g){
+  const X=P.map(p=>p[0]),Y=P.map(p=>p[1]),e=r+g,ax=Math.max(0,Math.floor(Math.min(...X)-e)),ay=Math.max(0,Math.floor(Math.min(...Y)-e)),bx=Math.min(w-1,Math.ceil(Math.max(...X)+e)),by=Math.min(h-1,Math.ceil(Math.max(...Y)+e)),bw=bx-ax+1,bh=by-ay+1;
+  if(bw<1||bh<1)return;
+  const dist=new Float32Array(bw*bh),ring=[],core=[],step=Math.max(1,Math.floor(Math.sqrt(bw*bh/3000)));
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const d=dist[y*bw+x]=segDist(P,x+ax,y+ay);if(x%step||y%step||d>e)continue;
+    if(d<=r)core.push(x+ax,y+ay);else if(!bad[(y+ay)*w+x+ax])ring.push(x+ax,y+ay)}
+  let best=null,bs=1e18;const span=Math.max(bw,bh)/2;
+  if(ring.length)for(const far of[1,1.35,1.8,2.4])for(let a=0;a<32;a++){
+    const t=(a+far)*Math.PI/16,R=(r+span)*far,ox=Math.round(Math.cos(t)*R),oy=Math.round(Math.sin(t)*R);let ok=true,n=0;const u=[0,0,0],q=[0,0,0];let ls=0,lq=0;
+    for(let i=0;i<ring.length;i+=2){const x=ring[i]+ox,y=ring[i+1]+oy;if(x<0||y<0||x>=w||y>=h||bad[y*w+x]){ok=false;break}
+      const p=(ring[i+1]*w+ring[i])*4,k=(y*w+x)*4;for(let c=0;c<3;c++){const d=D[p+c]-D[k+c];u[c]+=d;q[c]+=d*d}const l=D[k]*.3+D[k+1]*.59+D[k+2]*.11;ls+=l;lq+=l*l;n++}
+    if(!ok)continue;const mean=ls/n,sd=Math.sqrt(Math.max(0,lq/n-mean*mean));let odd=0,cn=0;
+    for(let i=0;i<core.length;i+=2){const x=core[i]+ox,y=core[i+1]+oy;if(x<0||y<0||x>=w||y>=h||bad[y*w+x]){ok=false;break}
+      const k=(y*w+x)*4,d=Math.abs(D[k]*.3+D[k+1]*.59+D[k+2]*.11-mean)-2.2*sd-4;if(d>0)odd+=d*d;cn++} // 옮겨 올 자리에도 잡티가 있으면 피한다
+    if(!ok)continue;
+    let sc=odd/(cn||1)*6;for(let c=0;c<3;c++){const v=u[c]/n;sc+=q[c]/n-v*v+.12*v*v}
+    sc*=1+.05*far;if(sc<bs){bs=sc;best=[ox,oy]}}
+  const o=best?(best[1]*w+best[0])*4:0;
+  // 둘레에서 잰 밝기·색 차이를 안쪽으로 매끄럽게 퍼뜨린다
+  const z=Math.max(1,Math.ceil(Math.max(bw,bh)/72)),gw=Math.ceil(bw/z)+1,gh=Math.ceil(bh/z)+1,G=new Float32Array(gw*gh*3),N=new Float32Array(gw*gh);let av=[0,0,0],an=0;
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const i=(y+ay)*w+x+ax,d=dist[y*bw+x];if(d<=r||d>e||bad[i])continue;const j=(y/z|0)*gw+(x/z|0);
+    const k=i*4+o;if(best&&(x+ax+best[0]<0||x+ax+best[0]>=w||k<0||k+2>=D.length))continue;
+    for(let c=0;c<3;c++){const v=D[i*4+c]-(best?D[k+c]:0);G[j*3+c]+=v;av[c]+=v}N[j]++;an++}
+  if(!an)return;av=av.map(v=>v/an);
+  for(let j=0;j<N.length;j++)for(let c=0;c<3;c++)G[j*3+c]=N[j]?G[j*3+c]/N[j]:av[c];
+  for(let it=0;it<160;it++)for(let y=0;y<gh;y++)for(let x=0;x<gw;x++){const j=y*gw+x;if(N[j]>0)continue;
+    for(let c=0;c<3;c++){const v=G[j*3+c],a=x?G[j*3-3+c]:v,b=x<gw-1?G[j*3+3+c]:v,t=y?G[(j-gw)*3+c]:v,f=y<gh-1?G[(j+gw)*3+c]:v;G[j*3+c]=v+1.7*((a+b+t+f)/4-v)}}
+  const fill=[];
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const d=dist[y*bw+x],i=(y+ay)*w+x+ax;if(d>e||d>r&&bad[i])continue;const al=d<=r?1:1-smooth(r,r+g*.8,d);if(al<=0)continue;
+    const X=Math.max(0,Math.min(gw-1.001,(x+.5)/z-.5)),Y=Math.max(0,Math.min(gh-1.001,(y+.5)/z-.5)),xi=X|0,yi=Y|0,fx=X-xi,fy=Y-yi,j=(yi*gw+xi)*3,k=i*4+o;if(best&&(k<0||k+2>=D.length))continue;
+    const v=[i,al];for(let c=0;c<3;c++)v.push((best?D[k+c]:0)+(G[j+c]*(1-fx)+G[j+3+c]*fx)*(1-fy)+(G[j+gw*3+c]*(1-fx)+G[j+gw*3+3+c]*fx)*fy);fill.push(v)}
+  for(const[i,al,...v]of fill){for(let c=0;c<3;c++)D[i*4+c]=D[i*4+c]*(1-al)+v[c]*al+.0;if(al===1)bad[i]=0}
+}
+$("spot").onclick=()=>say("지울 점을 톡 누르세요. 두 손가락으로 벌리면 확대됩니다.");
+$("unheal").onclick=()=>{mark();setFixes([]);paint();say("지운 것을 모두 되살렸습니다. 되돌리기 버튼으로 다시 지울 수 있습니다.")};
 /* 각도 눈금 돌리기 */
 let wheel=null;const setRoll=v=>{A.roll=Math.max(-45,Math.min(45,Math.abs(v)<.15&&wheel?0:v));mode="";paint()};
 $("dial").onpointerdown=e=>{if(e.button||wheel||e.target.id==="v-roll")return;$("dial").setPointerCapture(e.pointerId);wheel={x:e.clientX,r:A.roll}};
