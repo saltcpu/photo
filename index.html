@@ -110,7 +110,6 @@ dialog img{-webkit-touch-callout:default}dialog h2{font-size:22px}dialog .stack{
       <div class="bd stack">
         <button class="k" id="pick">사진첩에서 고르기</button>
         <button id="card">SD카드에서 가져오기</button>
-        <p class="note">카드를 연결하고 ‘파일 선택’을 누른 뒤, 둘러보기에서 카드 이름 → DCIM 폴더를 여세요. 여러 장을 골라도 됩니다.</p>
         <button id="shoot">지금 카메라로 찍기</button>
         <button id="lib2" hidden></button>
         <input type="file" id="file" accept="image/*" multiple hidden><input type="file" id="sd" multiple hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden>
@@ -153,6 +152,10 @@ dialog img{-webkit-touch-callout:default}dialog h2{font-size:22px}dialog .stack{
   <footer id="gadd"><button data-in="file">사진첩</button><button data-in="sd">SD카드</button><button data-in="cam">카메라</button></footer>
   <footer id="gdel" hidden><button id="all">모두 고르기</button><button id="del" class="k" style="background:#fff;color:var(--ink)" disabled>목록에서 빼기</button></footer>
 </div>
+<dialog id="sdhelp"><h2>SD카드에서 가져오기</h2>
+  <ol style="margin:12px 0;padding-left:22px"><li>카드 리더기로 카드를 연결하세요.</li><li>아래 버튼을 누르고 ‘파일 선택’을 고르세요.</li><li>‘둘러보기’에서 카드 이름을 누르고 DCIM 폴더를 여세요.</li><li>사진을 고르고 ‘열기’를 누르세요.</li></ol>
+  <p class="note">카드 이름이 안 보이면 아이폰의 ‘사진’ 앱에서 먼저 가져온 뒤, 여기서 ‘사진첩’을 누르세요.</p>
+  <div class="stack"><button class="k" id="sdgo">카드에서 사진 고르기</button><button id="sdno">닫기</button></div></dialog>
 <dialog id="ask"><h2 id="askt"></h2><p style="margin-top:8px">이 앱에 둔 사진과 보정한 내용만 지워집니다. 사진첩과 SD카드의 원본은 그대로 남습니다. 이 앱의 카메라로 찍은 사진은 사진첩에 없으니, 필요하면 먼저 저장하세요.</p>
   <div class="stack"><button class="k" id="yes">빼기</button><button id="no">그대로 두기</button></div></dialog>
 <dialog id="done"><h2 id="dt"></h2><p id="how" role="status"></p><img id="result" alt="보정한 사진">
@@ -469,7 +472,7 @@ function writeExif(seg,withGps){
 }
 
 /* ---------- 카메라 원본(RAW) 안에 든 JPG 꺼내기 ---------- */
-const RAW=/\.(cr2|cr3|crw|nef|nrw|arw|srf|sr2|dng|raf|rw2|orf|pef|srw|3fr|iiq|rwl|erf|mos)$/i, PHOTO=/\.(jpe?g|png|webp|hei[cf]|gif|bmp|tiff?|avif)$/i;
+const RAW=/\.(cr2|cr3|crw|nef|nrw|arw|srf|sr2|dng|raf|rw2|orf|pef|srw|3fr|iiq|rwl|erf|mos)$/i, PHOTO=/\.(jpe?g|png|webp|hei[cf]|hif|gif|bmp|tiff?|avif)$/i;
 function jpegAt(a,i){ // i에서 시작하는 JPG의 크기와 끝 위치
   let p=i+2,w=0,h=0;
   while(p+9<a.length){
@@ -527,7 +530,7 @@ function keepEdits(){ // 지금 고치던 내용과 보정된 작은 그림을 �
   const i=now;comparing=false;render();i.edit={A:{...A},C:{...C},ratio,look,mode,turns,guides:[...guides],base};
   return setThumb(i,small($("pic"))).then(()=>{if(i.saved&&!i.gone&&files.includes(i))return store("readwrite",a=>{a.put(infoOf(i))})}).catch(()=>{});
 }
-let picking=false,chosen=new Set(),busy=false,todo=[],opening=null,lost=0,bad=0;
+let picking=false,chosen=new Set(),busy=false,todo=[],opening=null,lost=0,bad=[],cut=0;
 function tile(i){
   if(!i.el){i.el=document.createElement("button");i.el.className="ph";i.el.onclick=()=>{
     if(picking){chosen.has(i)?chosen.delete(i):chosen.add(i);tile(i);status()}else if(!opening)load(i)}}
@@ -549,9 +552,10 @@ function status(){
 function list(){files.forEach(tile);$("grid").replaceChildren(...files.map(i=>i.el),document.createElement("i"));status()}
 function setGal(v){if(v&&$("gal").hidden)keepEdits();setPicking(false);$("gal").hidden=!v;$("stage").inert=$("side").inert=v;if(v){list();say("")}else paint()}
 function setPicking(v){picking=v;chosen.clear();files.forEach(tile);status()}
+const kinds=l=>[...new Set(l.map(f=>f.name.includes(".")?f.name.split(".").pop().toUpperCase():"이름만 있는 파일"))].slice(0,4).join(", ");
 async function openAll(input){
   const ok=[...input].filter(f=>f.name[0]!=="."&&(f.type.startsWith("image/")||RAW.test(f.name)||PHOTO.test(f.name)));
-  if(!ok.length)return input.length?say("고른 파일 중에 사진이 없습니다."):undefined;
+  if(!ok.length)return input.length?say(`고른 파일은 사진이 아닙니다 (${kinds([...input])}).`):undefined;
   const t=Date.now(),fresh=[],had=[];
   ok.forEach((file,n)=>{const old=[...files,...fresh].find(i=>i.name===file.name&&i.size===file.size);
     if(old)had.push(old);else fresh.push({id:`${t}-${String(n).padStart(5,"0")}`,name:file.name,size:file.size,file})});
@@ -561,7 +565,7 @@ async function openAll(input){
   prepare();
 }
 async function prepare(){ // 한 장씩 작은 그림을 만들고 보관한다 (한꺼번에 하면 휴대폰 메모리가 모자란다)
-  if(busy)return;busy=true;lost=bad=0;navigator.storage?.persist?.().catch(()=>{});
+  if(busy)return;busy=true;lost=cut=0;bad=[];navigator.storage?.persist?.().catch(()=>{});
   while(todo.length){
     const i=todo[0];await opening;
     if(files.includes(i)){
@@ -569,13 +573,13 @@ async function prepare(){ // 한 장씩 작은 그림을 만들고 보관한다 
         if(!i.thumb){const o=await read(i.file);let c=small(o.im);o.im.src="";for(let n=o.spin;n>0;n--)c=turn(c);if(!i.thumb)await setThumb(i,c)}
         if(files.includes(i)&&!i.gone)try{await store("readwrite",(a,f)=>{a.put(infoOf(i));f.put(i.file,i.id)});i.saved=true;
           i.file=null}catch(e){lost++}
-      }catch(e){if(i!==now){bad++;files=files.filter(f=>f!==i);chosen.delete(i);i.el?.remove()}}
+      }catch(e){if(i!==now){e.unread?cut++:bad.push(i);files=files.filter(f=>f!==i);chosen.delete(i);i.el?.remove()}}
     }
     todo.shift();status();
   }
   busy=false;
-  const t=[bad&&`${bad}장은 열 수 없어 뺐습니다.`,lost&&`저장 공간이 모자라 ${lost}장은 앱을 닫으면 목록에서 사라집니다.`].filter(Boolean).join(" ");
-  if(t)say(t);if(!files.length)setGal(false);
+  const t=[cut&&`${cut}장은 파일을 읽지 못했습니다. 카드 연결을 확인하고 다시 골라 주세요.`,bad.length&&`${bad.length}장은 열 수 없는 형식이라 뺐습니다 (${kinds(bad)}).`,lost&&`저장 공간이 모자라 ${lost}장은 앱을 닫으면 목록에서 사라집니다.`].filter(Boolean).join(" ");
+  if(!files.length)setGal(false);if(t)say(t);
 }
 const drop=l=>store("readwrite",(a,f)=>{for(const i of l){a.delete(i.id);f.delete(i.id)}});
 async function remove(l){
@@ -588,12 +592,12 @@ async function remove(l){
 function useSource(c){src=c;const k=Math.min(1,PREVIEW/Math.max(c.width,c.height));
   prev=shrink(Math.max(1,Math.round(c.width*k)),Math.max(1,Math.round(c.height*k)));segs=null;guides=[];A=zeroA();mode="";cache=null}
 async function read(file){ // 사진 파일 → 그림, 돌릴 횟수, 촬영 정보
-  let info="",got=null,im,spin=1;const buf=await file.arrayBuffer();
+  let info="",got=null,im,spin=1,buf;try{buf=await file.arrayBuffer()}catch(e){throw Object.assign(Error("read"),{unread:true})}
   if(RAW.test(file.name)){
     const a=new Uint8Array(buf),j=biggestJpeg(a);
     if(j&&j.w*j.h>3e5){const part=buf.slice(j.i,j.end);try{im=await decode(new Blob([part],{type:"image/jpeg"}));got=readExif(part);if(!got?.orient)spin=rawOrient(a);info=`RAW 안에 든 JPG를 열었습니다 (${j.w}×${j.h}).`}catch(e){im=null}}
   }
-  if(!im){im=await decode(file);try{got=readExif(buf)}catch(e){}}
+  if(!im){im=await decode(/\.(hei[cf]|hif)$/i.test(file.name)&&!file.type?new Blob([buf],{type:"image/heic"}):file);try{got=readExif(buf)}catch(e){}}
   return{im,got,info,spin:{3:2,6:1,8:3}[spin]||0};
 }
 async function load(item){
@@ -610,7 +614,7 @@ async function load(item){
     for(let n=o.spin+(e?.turns||0);n>0;n--)c=turn(c);
     useSource(c);now=item;exif=o.got;
     ({A,C,ratio,look,mode,turns,guides,base}=e?{...e,A:{...e.A},C:{...e.C},guides:[...e.guides]}:{A:zeroA(),C:zeroC(),ratio:0,look:"원본",mode:"",turns:0,guides:[],base:null});
-  }catch(e){return say(RAW.test(item.name)?"이 RAW 파일은 열 수 없습니다. 같은 사진의 JPG를 골라 주세요.":"이 사진은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.")}
+  }catch(e){return say(e.unread?"파일을 읽지 못했습니다. 카드 연결을 확인하고 다시 골라 주세요.":RAW.test(item.name)?"이 RAW 파일은 열 수 없습니다. 같은 사진의 JPG를 골라 주세요.":"이 사진은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.")}
   finally{opening=null;free()}
   name=item.name.replace(/\.[^.]+$/,"")||"사진";
   $("hello").hidden=true;$("view").hidden=$("cmp").hidden=false;
@@ -669,7 +673,8 @@ $("sel").onclick=()=>setPicking(!picking);
 $("all").onclick=()=>{const every=chosen.size===files.length;files.forEach(i=>every?chosen.delete(i):chosen.add(i));files.forEach(tile);status()};
 $("del").onclick=()=>{$("askt").textContent=`${chosen.size}장을 앱에서 뺄까요?`;$("ask").showModal()};
 $("no").onclick=()=>$("ask").close();$("yes").onclick=()=>{$("ask").close();remove([...chosen])};
-document.querySelectorAll("[data-in]").forEach(b=>b.onclick=()=>$(b.dataset.in).click());
+document.querySelectorAll("[data-in]").forEach(b=>b.onclick=()=>b.dataset.in==="sd"?$("sdhelp").showModal():$(b.dataset.in).click());
+$("sdgo").onclick=()=>{$("sd").click();$("sdhelp").close()};$("sdno").onclick=()=>$("sdhelp").close();
 addEventListener("visibilitychange",()=>{if(document.hidden&&$("gal").hidden)keepEdits()});
 
 /* ---------- 버튼 ---------- */
@@ -685,8 +690,9 @@ document.querySelectorAll("#ratio button").forEach((b,i)=>b.onclick=()=>{ratio=R
 document.querySelectorAll(".hd").forEach((b,i)=>b.onclick=()=>go(i));
 $("next").onclick=()=>go(step+1);
 $("pick").onclick=()=>$("file").click();$("shoot").onclick=()=>$("cam").click();
-$("card").onclick=()=>$("sd").click();
-$("file").onchange=$("cam").onchange=$("sd").onchange=e=>{const l=[...e.target.files];e.target.value="";openAll(l)};
+$("card").onclick=()=>$("sdhelp").showModal();
+$("file").onchange=$("cam").onchange=$("sd").onchange=e=>openAll([...e.target.files]);
+for(const k of["file","cam","sd"])$(k).onclick=e=>{e.target.value=""}; // 같은 파일을 다시 골라도 알아채게
 document.querySelectorAll("[data-auto]").forEach(b=>b.onclick=async()=>{
   say("곧은 선을 찾는 중입니다…",true);await rest();
   const a=auto(b.dataset.auto);
