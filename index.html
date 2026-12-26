@@ -71,7 +71,25 @@ dialog::backdrop{background:rgba(10,30,14,.75)}
 dialog img{display:block;max-width:100%;max-height:46dvh;margin:12px auto;border-radius:6px}
 dialog img{-webkit-touch-callout:default}dialog h2{font-size:22px}dialog .stack{margin-top:14px}
 
+#lib{position:absolute;left:12px;bottom:12px;min-height:44px}
+#gal{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--ink);color:#fff}
+#gal header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px}
+#gal h1{color:#fff;font-size:24px}#gal h1+p{font-size:14px;color:#c9cdd4;font-variant-numeric:tabular-nums}
+#gal header button{background:none;color:#fff;border-color:#6d737e}
+#grid{--h:88px;flex:1;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-wrap:wrap;align-content:flex-start;gap:3px}
+#grid i{flex:99999 1 0}
+.ph{flex:var(--r) 1 calc(var(--r)*var(--h));aspect-ratio:var(--r);max-width:100%;min-height:0;padding:0;border:0;border-radius:0;background:#2b313b;position:relative;overflow:hidden;color:#c9cdd4;font-size:12px;font-weight:400;word-break:break-all}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph:focus-visible{outline-offset:-4px}
+.ph em{position:absolute;left:4px;bottom:4px;background:rgba(24,29,38,.85);color:#fff;font-style:normal;font-size:12px;line-height:1;padding:4px 6px;border-radius:6px}
+.ph u{display:none;position:absolute;right:6px;top:6px;width:24px;height:24px;border:2px solid #fff;border-radius:50%;background:rgba(24,29,38,.55)}
+.pickm .ph u{display:block}.ph[aria-pressed=true] img{opacity:.55}
+.ph[aria-pressed=true] u{background:#1b61c9}.ph[aria-pressed=true] u::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+#gal footer{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+#gal footer button{padding:8px;min-height:52px}
+#gal #msg{top:auto;bottom:88px;border:1px solid #6d737e}
 @media(min-width:860px){
+  #grid{--h:150px}#gal footer{justify-content:center;grid-auto-columns:200px}
   body{grid-template-rows:minmax(0,1fr);grid-template-columns:420px minmax(0,1fr)}
   #stage{order:2}#steps{padding:24px 24px 16px}#foot{padding:16px 24px}
 }
@@ -82,6 +100,7 @@ dialog img{-webkit-touch-callout:default}dialog h2{font-size:22px}dialog .stack{
 <div id="stage">
   <div id="hello"><h1>사진을 가져와 바로 세우고 색을 다듬으세요</h1><p>사진은 이 휴대폰 안에서만 처리됩니다.</p></div>
   <div id="view" hidden><canvas id="pic"></canvas><canvas id="over"></canvas></div>
+  <button id="lib" hidden>모든 사진</button>
   <button id="cmp" hidden>누르면 원본</button>
   <div id="msg" role="status" hidden></div>
 </div>
@@ -93,7 +112,7 @@ dialog img{-webkit-touch-callout:default}dialog h2{font-size:22px}dialog .stack{
         <button id="card">SD카드에서 가져오기</button>
         <p class="note">카드를 연결하고 ‘파일 선택’을 누른 뒤, 둘러보기에서 카드 이름 → DCIM 폴더를 여세요. 여러 장을 골라도 됩니다.</p>
         <button id="shoot">지금 카메라로 찍기</button>
-        <div id="list" class="chips" hidden></div>
+        <button id="lib2" hidden></button>
         <input type="file" id="file" accept="image/*" multiple hidden><input type="file" id="sd" multiple hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden>
       </div></section>
     <section class="step"><button class="hd">2. 맞추기<small id="s2"></small></button>
@@ -128,8 +147,16 @@ dialog img{-webkit-touch-callout:default}dialog h2{font-size:22px}dialog .stack{
   </div>
   <div id="foot"><button id="next" class="k" disabled>다음</button></div>
 </div>
+<div id="gal" hidden>
+  <header><div><h1>모든 사진</h1><p id="gs"></p></div><button id="sel">고르기</button></header>
+  <div id="grid"></div>
+  <footer id="gadd"><button data-in="file">사진첩</button><button data-in="sd">SD카드</button><button data-in="cam">카메라</button></footer>
+  <footer id="gdel" hidden><button id="all">모두 고르기</button><button id="del" class="k" style="background:#fff;color:var(--ink)" disabled>목록에서 빼기</button></footer>
+</div>
+<dialog id="ask"><h2 id="askt"></h2><p style="margin-top:8px">이 앱에 둔 사진과 보정한 내용만 지워집니다. 사진첩과 SD카드의 원본은 그대로 남습니다. 이 앱의 카메라로 찍은 사진은 사진첩에 없으니, 필요하면 먼저 저장하세요.</p>
+  <div class="stack"><button class="k" id="yes">빼기</button><button id="no">그대로 두기</button></div></dialog>
 <dialog id="done"><h2 id="dt"></h2><p id="how" role="status"></p><img id="result" alt="보정한 사진">
-  <div class="stack"><button class="k" id="keep">사진첩에 저장</button><button id="again">다른 사진 고치기</button><button id="close">더 고치기</button></div></dialog>
+  <div class="stack"><button class="k" id="keep">사진첩에 저장</button><button id="again">다음 사진 고치기</button><button id="toall">모든 사진 보기</button><button id="close">더 고치기</button></div></dialog>
 <script>
 "use strict";
 const $=id=>document.getElementById(id), RAD=Math.PI/180;
@@ -379,7 +406,7 @@ function overlay(){
 }
 const isV=g=>Math.abs(g.b[1]-g.a[1])>Math.abs(g.b[0]-g.a[0]);
 let timer;
-function say(t,keep){clearTimeout(timer);$("msg").textContent=t;$("msg").hidden=!t;if(t&&!keep)timer=setTimeout(()=>$("msg").hidden=true,4000)}
+function say(t,keep){clearTimeout(timer);($("gal").hidden?$("stage"):$("gal")).append($("msg"));$("msg").textContent=t;$("msg").hidden=!t;if(t&&!keep)timer=setTimeout(()=>$("msg").hidden=true,4000)}
 const rest=()=>new Promise(r=>setTimeout(r,40));
 function go(n){
   step=n;if(n!==1)setDraw(false);
@@ -479,39 +506,116 @@ function rawOrient(a){
 /* ---------- 열기와 저장 ---------- */
 async function decode(blob){const url=URL.createObjectURL(blob);try{const im=new Image();im.src=url;await im.decode();return im}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}}
 function turn(s){const c=document.createElement("canvas");c.width=s.height;c.height=s.width;const x=c.getContext("2d");x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(s,0,0);s.width=s.height=1;return c}
-const keepEdits=()=>{if(now)now.edit={A,C,ratio,look,mode,turns,guides,base}};
-function openAll(list){
-  const ok=[...list].filter(f=>f.name[0]!=="."&&(f.type.startsWith("image/")||RAW.test(f.name)||PHOTO.test(f.name))).map(file=>({file}));
-  if(!ok.length)return list.length?say("고른 파일 중에 사진이 없습니다."):undefined;
-  keepEdits();files=ok;
-  $("list").hidden=ok.length<2;$("list").replaceChildren(...ok.map(f=>{const b=document.createElement("button");b.textContent=f.file.name;b.onclick=()=>load(f);return b}));
-  return load(ok[0]);
+
+/* ---------- 모든 사진: 가져온 사진을 이 기기 안(브라우저 저장소)에만 보관 ----------
+   info에는 목록에 필요한 것만, file에는 원본을 따로 넣어 목록이 빨리 열리게 한다 */
+const db=new Promise((ok,no)=>{const q=indexedDB.open("photo",1);
+  q.onupgradeneeded=()=>{q.result.createObjectStore("info",{keyPath:"id"});q.result.createObjectStore("file")};
+  q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+db.catch(()=>{});
+async function store(mode,work){const d=await db;return new Promise((ok,no)=>{const t=d.transaction(["info","file"],mode);const q=work(t.objectStore("info"),t.objectStore("file"));
+  t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)})}
+const infoOf=i=>({id:i.id,name:i.name,size:i.size,ar:i.ar,thumb:i.thumb,edit:i.edit});
+const fileOf=async i=>i.file||await store("readonly",(a,f)=>f.get(i.id));
+const touched=e=>!!e&&(KEYS.some(k=>Math.abs(e.A[k])>.05)||COL.some(c=>e.C[c[0]])||!!e.ratio||!!e.turns);
+const small=c=>{const k=Math.min(1,480/Math.max(c.width||c.naturalWidth,c.height||c.naturalHeight)),n=document.createElement("canvas");
+  n.width=Math.max(1,Math.round((c.naturalWidth||c.width)*k));n.height=Math.max(1,Math.round((c.naturalHeight||c.height)*k));
+  const x=n.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,n.width,n.height);x.imageSmoothingQuality="high";x.drawImage(c,0,0,n.width,n.height);return n};
+async function setThumb(i,c){const ar=c.width/c.height,b=await new Promise(r=>c.toBlob(r,"image/jpeg",.82));c.width=c.height=1;if(b){i.thumb=b;i.ar=ar;tile(i)}}
+function keepEdits(){ // 지금 고치던 내용과 보정된 작은 그림을 남긴다
+  if(!now||!src)return Promise.resolve();
+  const i=now;comparing=false;render();i.edit={A:{...A},C:{...C},ratio,look,mode,turns,guides:[...guides],base};
+  return setThumb(i,small($("pic"))).then(()=>{if(i.saved&&!i.gone&&files.includes(i))return store("readwrite",a=>{a.put(infoOf(i))})}).catch(()=>{});
+}
+let picking=false,chosen=new Set(),busy=false,todo=[],opening=null,lost=0,bad=0;
+function tile(i){
+  if(!i.el){i.el=document.createElement("button");i.el.className="ph";i.el.onclick=()=>{
+    if(picking){chosen.has(i)?chosen.delete(i):chosen.add(i);tile(i);status()}else if(!opening)load(i)}}
+  const e=i.el;e.style.setProperty("--r",Math.min(2.6,Math.max(.5,i.ar||1.5)));e.setAttribute("aria-label",i.name+(touched(i.edit)?", 보정함":""));
+  if(picking)e.setAttribute("aria-pressed",chosen.has(i));else e.removeAttribute("aria-pressed");
+  if(i.shown!==i.thumb){if(i.url)URL.revokeObjectURL(i.url);i.url=URL.createObjectURL(i.thumb);i.shown=i.thumb}
+  if(!i.url){e.textContent=i.name;return}
+  if(!i.img){i.img=new Image();i.img.alt="";i.img.decoding="async";e.replaceChildren(i.img,document.createElement("u"))}
+  if(i.img.src!==i.url)i.img.src=i.url;
+  const m=e.querySelector("em");if(touched(i.edit)){if(!m){const n=document.createElement("em");n.textContent="보정함";e.append(n)}}else m?.remove();
+}
+function status(){
+  $("gs").textContent=picking?`${chosen.size}장 골랐습니다`:todo.length?`${files.length}장 · ${todo.length}장 준비 중`:`${files.length}장`;
+  $("sel").textContent=picking?"취소":"고르기";$("sel").disabled=!files.length;$("gal").classList.toggle("pickm",picking);
+  $("gadd").hidden=picking;$("gdel").hidden=!picking;$("del").disabled=!chosen.size;
+  $("lib").hidden=$("lib2").hidden=!files.length;$("lib2").textContent=`모든 사진 보기 (${files.length}장)`;
+  if(now)$("fname").textContent=files.length>1?`${files.indexOf(now)+1}/${files.length} ${now.name}`:now.name;
+}
+function list(){files.forEach(tile);$("grid").replaceChildren(...files.map(i=>i.el),document.createElement("i"));status()}
+function setGal(v){if(v&&$("gal").hidden)keepEdits();setPicking(false);$("gal").hidden=!v;$("stage").inert=$("side").inert=v;if(v){list();say("")}else paint()}
+function setPicking(v){picking=v;chosen.clear();files.forEach(tile);status()}
+async function openAll(input){
+  const ok=[...input].filter(f=>f.name[0]!=="."&&(f.type.startsWith("image/")||RAW.test(f.name)||PHOTO.test(f.name)));
+  if(!ok.length)return input.length?say("고른 파일 중에 사진이 없습니다."):undefined;
+  const t=Date.now(),fresh=[],had=[];
+  ok.forEach((file,n)=>{const old=[...files,...fresh].find(i=>i.name===file.name&&i.size===file.size);
+    if(old)had.push(old);else fresh.push({id:`${t}-${String(n).padStart(5,"0")}`,name:file.name,size:file.size,file})});
+  files=[...fresh,...files];todo.push(...fresh);
+  if(ok.length===1){list();await load(fresh[0]||had[0])}
+  else{setGal(true);$("grid").scrollTop=0;if(had.length)say(`이미 가져온 ${had.length}장은 건너뛰었습니다.`)}
+  prepare();
+}
+async function prepare(){ // 한 장씩 작은 그림을 만들고 보관한다 (한꺼번에 하면 휴대폰 메모리가 모자란다)
+  if(busy)return;busy=true;lost=bad=0;navigator.storage?.persist?.().catch(()=>{});
+  while(todo.length){
+    const i=todo[0];await opening;
+    if(files.includes(i)){
+      try{
+        if(!i.thumb){const o=await read(i.file);let c=small(o.im);o.im.src="";for(let n=o.spin;n>0;n--)c=turn(c);if(!i.thumb)await setThumb(i,c)}
+        if(files.includes(i)&&!i.gone)try{await store("readwrite",(a,f)=>{a.put(infoOf(i));f.put(i.file,i.id)});i.saved=true;
+          i.file=null}catch(e){lost++}
+      }catch(e){if(i!==now){bad++;files=files.filter(f=>f!==i);chosen.delete(i);i.el?.remove()}}
+    }
+    todo.shift();status();
+  }
+  busy=false;
+  const t=[bad&&`${bad}장은 열 수 없어 뺐습니다.`,lost&&`저장 공간이 모자라 ${lost}장은 앱을 닫으면 목록에서 사라집니다.`].filter(Boolean).join(" ");
+  if(t)say(t);if(!files.length)setGal(false);
+}
+const drop=l=>store("readwrite",(a,f)=>{for(const i of l){a.delete(i.id);f.delete(i.id)}});
+async function remove(l){
+  for(const i of l)i.gone=true;
+  try{await drop(l)}catch(e){if(l.some(i=>i.saved)){for(const i of l)i.gone=false;return say("사진을 빼지 못했습니다. 다시 해 보세요.")}}
+  files=files.filter(i=>!l.includes(i));for(const i of l)if(i.url)URL.revokeObjectURL(i.url);
+  if(l.includes(now)){now=src=prev=exif=cache=null;segs=null;guides=[];A=zeroA();C=zeroC();ratio=0;look="원본";mode="";turns=0;$("fname").textContent="";$("hello").hidden=false;$("view").hidden=$("cmp").hidden=true;go(0)}
+  setPicking(false);list();if(files.length)say(`${l.length}장을 뺐습니다.`);else setGal(false);
 }
 function useSource(c){src=c;const k=Math.min(1,PREVIEW/Math.max(c.width,c.height));
   prev=shrink(Math.max(1,Math.round(c.width*k)),Math.max(1,Math.round(c.height*k)));segs=null;guides=[];A=zeroA();mode="";cache=null}
+async function read(file){ // 사진 파일 → 그림, 돌릴 횟수, 촬영 정보
+  let info="",got=null,im,spin=1;const buf=await file.arrayBuffer();
+  if(RAW.test(file.name)){
+    const a=new Uint8Array(buf),j=biggestJpeg(a);
+    if(j&&j.w*j.h>3e5){const part=buf.slice(j.i,j.end);try{im=await decode(new Blob([part],{type:"image/jpeg"}));got=readExif(part);if(!got?.orient)spin=rawOrient(a);info=`RAW 안에 든 JPG를 열었습니다 (${j.w}×${j.h}).`}catch(e){im=null}}
+  }
+  if(!im){im=await decode(file);try{got=readExif(buf)}catch(e){}}
+  return{im,got,info,spin:{3:2,6:1,8:3}[spin]||0};
+}
 async function load(item){
-  const file=item.file;let info="",got=null,im,spin=1;
-  say("사진을 여는 중입니다…",true);await rest();
+  if(opening)return;
+  let free;opening=new Promise(r=>free=r);
+  let o;say("사진을 여는 중입니다…",true);await rest();
   try{
-    const buf=await file.arrayBuffer();
-    if(RAW.test(file.name)){
-      const a=new Uint8Array(buf),j=biggestJpeg(a);
-      if(j&&j.w*j.h>3e5){const part=buf.slice(j.i,j.end);try{im=await decode(new Blob([part],{type:"image/jpeg"}));got=readExif(part);if(!got?.orient)spin=rawOrient(a);info=`RAW 안에 든 JPG를 열었습니다 (${j.w}×${j.h}).`}catch(e){im=null}}
-    }
-    if(!im){im=await decode(file);try{got=readExif(buf)}catch(e){}}
-    const w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,Math.sqrt(MAXPX/(w*h)));
+    await keepEdits();
+    const file=await fileOf(item);o=await read(file);
+    const im=o.im,w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,Math.sqrt(MAXPX/(w*h)));
     let c=document.createElement("canvas");c.width=Math.floor(w*k);c.height=Math.floor(h*k);
     const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality="high";x.drawImage(im,0,0,c.width,c.height);
     const e=item.edit;
-    for(let n=({3:2,6:1,8:3}[spin]||0)+(e?.turns||0);n>0;n--)c=turn(c);
-    if(now!==item)keepEdits();
-    useSource(c);now=item;exif=got;
-    ({A,C,ratio,look,mode,turns,guides,base}=e||{A:zeroA(),C:zeroC(),ratio:0,look:"원본",mode:"",turns:0,guides:[],base:null});
-  }catch(e){return say(RAW.test(file.name)?"이 RAW 파일은 열 수 없습니다. 같은 사진의 JPG를 골라 주세요.":"이 사진은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.")}
-  name=file.name.replace(/\.[^.]+$/,"")||"사진";
-  [...$("list").children].forEach((b,i)=>b.setAttribute("aria-pressed",files[i]===now));
-  $("fname").textContent=files.length>1?`${files.indexOf(now)+1}/${files.length} ${file.name}`:file.name;
-  $("hello").hidden=true;$("view").hidden=$("cmp").hidden=false;say(info);go(1);
+    for(let n=o.spin+(e?.turns||0);n>0;n--)c=turn(c);
+    useSource(c);now=item;exif=o.got;
+    ({A,C,ratio,look,mode,turns,guides,base}=e?{...e,A:{...e.A},C:{...e.C},guides:[...e.guides]}:{A:zeroA(),C:zeroC(),ratio:0,look:"원본",mode:"",turns:0,guides:[],base:null});
+  }catch(e){return say(RAW.test(item.name)?"이 RAW 파일은 열 수 없습니다. 같은 사진의 JPG를 골라 주세요.":"이 사진은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.")}
+  finally{opening=null;free()}
+  name=item.name.replace(/\.[^.]+$/,"")||"사진";
+  $("hello").hidden=true;$("view").hidden=$("cmp").hidden=false;
+  if(!$("gal").hidden){$("gal").hidden=true;$("stage").inert=$("side").inert=false}
+  status();say(o.info);go(1);
 }
 async function make(){
   const L=Math.max(src.width,src.height),m=matrix(A),box=cropBox(m,...shape());
@@ -537,7 +641,7 @@ $("save").onclick=async()=>{
     $("how").textContent=(share?"아래 버튼을 누르고 ‘이미지 저장’을 고르면 사진 앱에 들어갑니다. ":IOS?"아래 사진을 1초쯤 누르고 있으면 메뉴가 나옵니다. ‘사진 앱에 저장’을 고르세요. ":TOUCH?"아래 버튼을 누르면 갤러리의 ‘다운로드’에 저장됩니다. ":"아래 버튼을 누르면 다운로드 폴더에 저장됩니다. ")+size;
     $("keep").textContent=share?"사진 앱에 저장":IOS?"메뉴가 안 나오면 파일로 저장":TOUCH?"사진첩에 저장":"내려받기";
     $("keep").className=IOS&&!share?"":"k";
-    $("again").textContent=nextOne()?`다음 사진 고치기 (${files.indexOf(now)+2}/${files.length})`:"다른 사진 고르기";
+    $("again").hidden=!nextOne();$("again").textContent=`다음 사진 고치기 (${files.indexOf(now)+2}/${files.length})`;
     $("done").showModal();
   }catch(e){say("사진을 만들지 못했습니다. 다른 앱을 닫고 다시 해 보세요.")}
   $("save").disabled=false;
@@ -558,7 +662,15 @@ try{$("nogps").checked=localStorage.getItem("nogps")!=="0"}catch(e){}
 $("nogps").onchange=e=>{try{localStorage.setItem("nogps",e.target.checked?"1":"0")}catch(x){}};
 $("close").onclick=()=>$("done").close();
 const nextOne=()=>files[files.indexOf(now)+1];
-$("again").onclick=()=>{$("done").close();const n=nextOne();if(n)load(n);else go(0)};
+$("again").onclick=()=>{$("done").close();load(nextOne())};
+$("toall").onclick=()=>{$("done").close();setGal(true)};
+$("lib").onclick=$("lib2").onclick=()=>setGal(true);
+$("sel").onclick=()=>setPicking(!picking);
+$("all").onclick=()=>{const every=chosen.size===files.length;files.forEach(i=>every?chosen.delete(i):chosen.add(i));files.forEach(tile);status()};
+$("del").onclick=()=>{$("askt").textContent=`${chosen.size}장을 앱에서 뺄까요?`;$("ask").showModal()};
+$("no").onclick=()=>$("ask").close();$("yes").onclick=()=>{$("ask").close();remove([...chosen])};
+document.querySelectorAll("[data-in]").forEach(b=>b.onclick=()=>$(b.dataset.in).click());
+addEventListener("visibilitychange",()=>{if(document.hidden&&$("gal").hidden)keepEdits()});
 
 /* ---------- 버튼 ---------- */
 const slider=(k,t,lim,st)=>`<div class="sl"><label for="${k}">${t}</label><button id="v-${k}" aria-label="${t} 0으로">0</button><input type="range" id="${k}" min="${-lim}" max="${lim}" step="${st}" value="0"></div>`;
@@ -574,7 +686,7 @@ document.querySelectorAll(".hd").forEach((b,i)=>b.onclick=()=>go(i));
 $("next").onclick=()=>go(step+1);
 $("pick").onclick=()=>$("file").click();$("shoot").onclick=()=>$("cam").click();
 $("card").onclick=()=>$("sd").click();
-$("file").onchange=$("cam").onchange=$("sd").onchange=async e=>{await openAll(e.target.files);e.target.value=""};
+$("file").onchange=$("cam").onchange=$("sd").onchange=e=>{const l=[...e.target.files];e.target.value="";openAll(l)};
 document.querySelectorAll("[data-auto]").forEach(b=>b.onclick=async()=>{
   say("곧은 선을 찾는 중입니다…",true);await rest();
   const a=auto(b.dataset.auto);
@@ -601,6 +713,12 @@ addEventListener("dragover",e=>e.preventDefault());
 addEventListener("drop",e=>{e.preventDefault();openAll(e.dataTransfer.files)});
 new ResizeObserver(paint).observe($("stage"));
 go(0);
+store("readonly",a=>a.getAll()).then(l=>{ // 지난번에 가져온 사진 이어 보기
+  if(!l.length)return;
+  for(const i of l)i.saved=true;
+  const key=i=>i.id.split("-");l.sort((a,b)=>key(b)[0]-key(a)[0]||key(a)[1]-key(b)[1]);
+  files=[...files,...l];if(now||files.length>l.length)list();else setGal(true);
+}).catch(()=>{});
 // 개인 주소에 올렸을 때만: 홈 화면 아이콘과 인터넷 없이 쓰기
 if(!FRAMED&&location.protocol==="https:"){
   for(const[rel,href]of[["manifest","manifest.json"],["apple-touch-icon","icon-180.png"],["icon","icon-512.png"]]){const l=document.createElement("link");l.rel=rel;l.href=href;document.head.append(l)}
