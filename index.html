@@ -12,7 +12,7 @@
 <!-- 바깥과의 통신을 모두 막는다: 사진이 이 기기를 떠날 길이 없다 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="style.css?v=24">
+<link rel="stylesheet" href="style.css?v=25">
 </head>
 <body>
 <!-- 아이콘: Lucide (lucide.dev), 사용 허락 조건은 licenses.txt -->
@@ -37,7 +37,8 @@
   <input type="file" id="file" accept="image/*" multiple hidden><input type="file" id="sd" multiple hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden>
 </div>
 <div id="gal">
-  <header><div><h1 id="mini" role="img" aria-label="사진"></h1><div><div id="filt" role="tablist"><button role="tab" data-f="">모든 사진</button><button role="tab" data-f="1">즐겨찾기</button></div><p id="gs"></p></div></div><button id="sel">선택</button></header>
+  <header><div><h1 id="mini" role="img" aria-label="사진"></h1><div><button id="filtb" aria-haspopup="menu" aria-expanded="false"><span>모든 사진</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><p id="gs"></p></div></div><button id="sel">선택</button></header>
+  <div id="fback" hidden><div id="filt" role="menu"><button role="menuitemradio" data-f=""><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>모든 사진</button><button role="menuitemradio" data-f="1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>즐겨찾기</button></div></div>
   <div id="hello" hidden><button id="add0" class="k"><img src="cat.png" alt="" width="150" height="150"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>사진 가져오기</span></button><p>사진은 이 휴대폰 안에서만 처리됩니다.</p></div>
   <p id="nofav" hidden>즐겨찾기한 사진이 없습니다.<br>사진을 열고 위쪽 하트를 누르면 여기에 모입니다.</p>
   <div id="grid"></div>
@@ -57,11 +58,11 @@
   <div class="stack"><button class="k" id="bgo"></button><button id="bno"></button></div></dialog>
 <dialog id="done"><h2>사진을 길게 눌러 저장하세요</h2><p style="margin-top:8px">아래 사진을 꾹 누르고 ‘사진 앱에 저장’을 고르세요.</p><img id="result" alt="보정한 사진">
   <div class="stack"><button class="k" id="keep">파일로 내려받기</button><button id="close">닫기</button></div></dialog>
-<script src="js/render.js?v=24"></script>
-<script src="js/align.js?v=24"></script>
-<script src="js/store.js?v=24"></script>
-<script src="js/export.js?v=24"></script>
-<script src="js/heal.js?v=24"></script>
-<script src="js/ui.js?v=24"></script>
+<script src="js/render.js?v=25"></script>
+<script src="js/align.js?v=25"></script>
+<script src="js/store.js?v=25"></script>
+<script src="js/export.js?v=25"></script>
+<script src="js/heal.js?v=25"></script>
+<script src="js/ui.js?v=25"></script>
 </body>
 </html>

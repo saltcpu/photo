@@ -67,8 +67,10 @@ svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-l
 
 #gal{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;background:var(--bg)}
 #gal header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px}
-#gal header>div{display:flex;align-items:center;gap:12px;min-height:44px}#mini{flex:none;width:38px;height:38px;border-radius:10px;background:#fcfaf6 url(cat.png) center/42px}.first #mini,.first #filt{display:none}
-#filt{display:flex;gap:14px}#filt button{background:none;color:var(--soft);font-weight:400;font-size:16px;min-height:34px;padding:0;white-space:nowrap}#filt button[aria-selected=true]{color:#fff;font-weight:600}
+#gal header>div{display:flex;align-items:center;gap:12px;min-height:44px}#mini{flex:none;width:38px;height:38px;border-radius:10px;background:#fcfaf6 url(cat.png) center/42px}.first #mini,.first #filtb{display:none}
+#filtb{display:flex;align-items:center;gap:6px;background:none;font-size:17px;font-weight:600;min-height:36px;padding:0 6px 0 0;white-space:nowrap}#filtb svg{width:20px;height:20px;stroke-width:2.25;transition:transform .15s}#filtb[aria-expanded=true] svg{transform:rotate(180deg)}
+#fback{position:fixed;inset:0;z-index:3}#filt{position:absolute;display:grid;width:176px;padding:6px;border-radius:14px;background:#2b2b2b;box-shadow:0 8px 28px rgba(0,0,0,.6)}
+#filt button{display:flex;align-items:center;gap:10px;background:none;font-weight:400;padding:0 12px;border-radius:9px;text-align:left}#filt button:active{background:rgba(255,255,255,.12)}#filt svg{width:18px;height:18px;stroke-width:2.25;visibility:hidden}#filt [aria-checked=true]{font-weight:600}#filt [aria-checked=true] svg{visibility:visible}
 #nofav{flex:1;display:grid;place-content:center;padding:0 24px 60px;text-align:center;color:var(--soft);font-size:15px}
 #fav[aria-pressed=true] svg{fill:currentColor}
 .ph.fav::after{content:"";position:absolute;left:7px;bottom:7px;width:16px;height:16px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23fff' stroke='%23000' stroke-opacity='.45' stroke-width='1.5'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3C/svg%3E")}#gs{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}

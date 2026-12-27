@@ -196,7 +196,7 @@ let favOnly=false,reel=[]; // favOnly: 즐겨찾기만 보는 중. reel: 목록�
 const shown=()=>favOnly?files.filter(i=>i.fav):files;
 const reelNow=()=>{const r=reel.filter(i=>files.includes(i));return r.includes(now)?r:files};
 function status(){
-  const L=shown();document.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-selected",!!b.dataset.f===favOnly));$("fav").setAttribute("aria-pressed",!!now?.fav);$("nofav").hidden=!files.length||!!L.length;
+  const L=shown();document.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-checked",!!b.dataset.f===favOnly));$("filtb").firstChild.textContent=favOnly?"즐겨찾기":"모든 사진";$("fav").setAttribute("aria-pressed",!!now?.fav);$("nofav").hidden=!files.length||!!L.length;
   $("gs").textContent=picking&&chosen.size?`${chosen.size}장 선택됨`:todo.length?`${L.length}장 · ${todo.length}장 준비 중`:`${L.length}장`;
   $("sel").textContent=picking?"취소":"선택";$("sel").disabled=!L.length;$("gal").classList.toggle("pickm",picking);
   $("gadd").hidden=picking||!files.length;$("gdel").hidden=!picking;$("del").disabled=$("autoall").disabled=$("saveall").disabled=!chosen.size;$("saveall").textContent=chosen.size?`${chosen.size}장 사진 앱에 저장`:"사진 앱에 저장";$("all").textContent=chosen.size&&chosen.size===L.length?"모두 해제":"모두 선택";
@@ -275,6 +275,9 @@ async function load(item,to="adj",quiet){
 }
 $("sel").onclick=()=>setPicking(!picking);
 /* 즐겨찾기: 사진 정보와 함께 이 앱 안에만 보관한다 */
+const openFilt=v=>{$("fback").hidden=!v;$("filtb").setAttribute("aria-expanded",v);if(v){const r=$("filtb").getBoundingClientRect();$("filt").style.left=r.left-6+"px";$("filt").style.top=r.bottom+4+"px"}};
+$("filtb").onclick=()=>openFilt($("fback").hidden);$("fback").onclick=()=>openFilt(false); // 메뉴 바깥을 누르면 닫기만 한다
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("fback").hidden){openFilt(false);$("filtb").focus()}});
 document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{const v=!!b.dataset.f;if(v===favOnly)return;favOnly=v;chosen.clear();list();if(picking&&!shown().length)setPicking(false);$("grid").scrollTop=0});
 $("fav").onclick=async()=>{const i=now;if(!i)return;i.fav=!i.fav;tile(i);status();say(i.fav?"즐겨찾기에 넣었습니다.":"즐겨찾기에서 뺐습니다.");
   if(i.saved)try{await store("readwrite",a=>{a.put(infoOf(i))})}catch(e){i.fav=!i.fav;tile(i);status();say("즐겨찾기를 저장하지 못했습니다. 다시 눌러 보세요.")}};
