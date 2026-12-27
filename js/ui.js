@@ -201,7 +201,7 @@ function status(){
   $("sel").textContent=picking?"취소":"선택";$("sel").disabled=!L.length;$("gal").classList.toggle("pickm",picking);
   $("gadd").hidden=picking||!files.length;$("gdel").hidden=!picking;$("del").disabled=$("autoall").disabled=$("saveall").disabled=!chosen.size;$("saveall").textContent=chosen.size?`${chosen.size}장 사진 앱에 저장`:"사진 앱에 저장";$("all").textContent=chosen.size&&chosen.size===L.length?"모두 해제":"모두 선택";
   $("sel").hidden=!files.length;$("grid").hidden=!L.length;$("gs").hidden=!files.length;$("hello").hidden=!ready||!!files.length;
-  const first=!$("hello").hidden;$("gal").classList.toggle("first",first);document.querySelector("meta[name=theme-color]").content=first&&!$("gal").hidden?"#fcfaf6":"#000000"; // 사진이 없는 첫 화면만 크림색
+  const first=!$("hello").hidden;$("gal").classList.toggle("first",first);document.querySelector("meta[name=theme-color]").content=first&&!$("gal").hidden?"#fcfbf7":"#000000"; // 사진이 없는 첫 화면만 크림색
 }
 function list(){files.forEach(tile);reel=[...shown()];$("grid").replaceChildren(...reel.map(i=>i.el),document.createElement("i"));status()}
 function setGal(v){if(v)folded=false;if(v&&$("gal").hidden)keepEdits();setPicking(false);$("gal").hidden=!v;$("ed").inert=v;if(v){list();say("")}else paint()}
@@ -515,6 +515,6 @@ store("readonly",a=>a.getAll()).then(l=>{ // 지난번에 가져온 사진 이�
 setTimeout(()=>{if(!ready){ready=true;status()}},2000); // 보관함이 늦게 열려도 첫 화면은 보이게
 // 개인 주소에 올렸을 때만: 홈 화면 아이콘과 인터넷 없이 쓰기
 if(!FRAMED&&location.protocol==="https:"){
-  for(const[rel,href]of[["manifest","manifest.json"],["apple-touch-icon","icon-180.png"],["icon","icon-512.png"]]){const l=document.createElement("link");l.rel=rel;l.href=href;document.head.append(l)}
+  for(const[rel,href]of[["manifest","manifest.json"],["apple-touch-icon","icon-180.png?v=26"],["icon","icon-512.png"]]){const l=document.createElement("link");l.rel=rel;l.href=href;document.head.append(l)}
   navigator.serviceWorker?.register("sw.js").catch(()=>{});
 }
