@@ -70,7 +70,7 @@ function level(l){ // 세로 기둥이 부족할 때: 가장 긴 가로선(지�
   const on=h.filter(s=>Math.abs(Math.atan2(s.dy*Math.sign(s.dx||1),Math.abs(s.dx))/RAD+r)<.8),sum=on.reduce((t,s)=>t+s.len,0),long=Math.max(0,...on.map(s=>s.len));
   return sum>(Math.abs(r)>10?.5:.25)&&long>.12?r:null;
 }
-function auto(mode){
+function auto(mode){ // r: 가로선을 수평으로(돌리기만), v: 세로선을 수직으로(돌리기+위아래 원근), f: 벽을 정면으로, a: 알아서, l: 카메라가 기운 만큼만 돌리기
   segs=segs||findLines();note="";
   const l=segs.map(s=>{const[a,b,c,d]=s.p,k=Math.hypot(c-a,d-b);return{x:(a+c)/2,y:(b+d)/2,dx:(c-a)/k,dy:(d-b)/k,len:s.len,n:(.5/(s.len*DETECT))**2}});
   if(!l.length)return null;
@@ -80,14 +80,16 @@ function auto(mode){
   const m=spin(best.a,best.t),lim=s=>Math.sin(1.2*RAD)**2+s.n*2,sum=[0,0,0];let n=0,near=0,xs=[];
   for(const s of l){const e=[off(s,m,0),off(s,m,3),off(s,m,6)],k=e.indexOf(Math.min(...e));if(e[1]<Math.sin(25*RAD)**2)near+=s.len;if(e[k]<lim(s)){sum[k]+=s.len;if(k===1){n++;xs.push(s.x)}}}
   const posts=(n>=3&&sum[1]>.25||n>1&&sum[1]>.6)&&sum[1]>.4*near&&Math.max(...xs)-Math.min(...xs)>.12;
-  if(!posts){F=f0;const r=level(l);if(r===null)return null;if(mode!=="r")note="세로로 곧은 선이 적어 수평만 맞췄습니다.";return{...zeroA(),roll:r}}
-  if(mode==="r"){F=f0;return{...zeroA(),roll:Math.atan2(m[3],m[4])/RAD}}
+  if(!posts){F=f0;const r=level(l);if(r===null)return null;if(mode!=="r"&&mode!=="l")note="세로로 곧은 선이 적어 수평만 맞췄습니다.";return{...zeroA(),roll:r}}
+  if(mode==="r"&&sum[0]>.25&&sum[0]>sum[2]*1.5&&Math.abs(best.t)<20){ // 벽의 가로선이 뚜렷하면, 보이는 가로선들의 가운데 기울기를 수평으로
+    const g=l.filter(s=>{const e=off(s,m,0);return e<lim(s)&&e<=off(s,m,3)&&e<=off(s,m,6)}).map(s=>[Math.atan(s.dy/s.dx)/RAD,s.len]).sort((a,b)=>a[0]-b[0]);
+    let k=g.reduce((t,x)=>t+x[1],0)/2;const mid=g.find(x=>(k-=x[1])<=0);F=f0;return{...zeroA(),roll:-mid[0]}}
+  if(mode==="r"||mode==="l"){F=f0;return{...zeroA(),roll:Math.atan2(m[3],m[4])/RAD}} // 가로선이 비스듬히 멀어지는 장면은 카메라 기울기로
   // 정면에 가까운 벽이면 좌우 원근까지 맞춘다
   let t=best.t,A0=sum[0],B0=sum[2];if(mode==="f"&&B0>A0*1.3){t+=t>0?-90:90;[A0,B0]=[B0,A0]}
   const face=angles(spin(best.a,t)),fits=KEYS.every(k=>Math.abs(face[k])<=LIMIT[k]);
   if(mode==="a"){if(fits&&Math.abs(t)<20&&A0>.5&&A0>B0*2.5)return face}
   else if(mode==="f"){if(fits&&A0>.25)return face;note="정면으로 볼 벽을 찾지 못해 수평과 수직만 맞췄습니다."}
-  else if(fits&&Math.abs(t)<12&&A0>.5&&A0>B0*2.5)return face;
   // 세로선끼리 정확히 나란해지도록 한 번 더 다듬는다
   const x=[Math.asin(m[3])/RAD,Math.max(-30,Math.min(30,Math.atan2(-m[5],m[4])/RAD))],up=l.filter(s=>off(s,m,3)<Math.sin(6*RAD)**2);
   for(const deg of[1.5,.6]){const q=Math.tan(deg*RAD)**2,g=()=>{const k=matrix({roll:x[0],pitch:x[1],yaw:0});let v=0;for(const s of up)v+=s.len*(q+s.n)/(off(s,k,3)+q+s.n);return v};let v=g();
@@ -99,7 +101,7 @@ function autoFit(){
   const f0=F,[w,h]=half().map(v=>v*2),left=a=>{const b=cropBox(matrix(a),w,h,w,h);return b.w*b.h/(w*h)};
   let a=auto("a"),cut=false;if(!a)return null;const none=KEYS.every(k=>Math.abs(a[k])<.1);
   if(a.yaw&&left(a)<.5){F=f0;a=auto("v");cut=true}
-  if((a.pitch||a.yaw)&&left(a)<.5){F=f0;a=auto("r");cut=true}
+  if((a.pitch||a.yaw)&&left(a)<.5){F=f0;a=auto("l");cut=true}
   if(!none)note=cut?`사진이 너무 많이 잘리지 않게 ${a.pitch?"수평과 수직만":"수평만"} 맞췄습니다.`:a.yaw?"정면으로 맞췄습니다.":a.pitch?"수평과 수직을 맞췄습니다.":note||"수평을 맞췄습니다.";else note="";
   return a;
 }
