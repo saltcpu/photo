@@ -143,7 +143,7 @@ async function each(items,title,work){ // 한 장씩 처리하고, 멈추면 거
 async function together(job){ // 다른 사진 열기와 겹치지 않게
   if(opening||!chosen.size)return;
   const l=files.filter(i=>chosen.has(i));let free;opening=new Promise(r=>free=r);
-  try{await job(l)}finally{now=src=prev=cache=mini=exif=null;segs=null;crop=null;fixes=[];$("bat").close();opening=null;free();setPicking(false)}
+  try{await job(l)}finally{release();crop=null;$("bat").close();opening=null;free();setPicking(false)}
 }
 const PACK=20; // 공유 창에 한 번에 넘길 사진 수
 $("saveall").onclick=()=>together(async l=>{

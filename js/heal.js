@@ -14,7 +14,7 @@ function addFix(x,y,w,h,px){ // px: 새 그림(ImageData)
   const old=src.getContext("2d").getImageData(x,y,w,h).data,q=new ImageData(new Uint8ClampedArray(px.data),w,h); // 실제로 바뀐 점만 남기고 나머지는 비워 둔다
   for(let i=0;i<old.length;i+=4)q.data[i+3]=old[i]===px.data[i]&&old[i+1]===px.data[i+1]&&old[i+2]===px.data[i+2]?0:255;
   c.getContext("2d").putImageData(q,0,0);
-  f.ready=new Promise(r=>c.toBlob(b=>{c.width=c.height=1;r(b)},"image/png"));
+  f.ready=new Promise(r=>c.toBlob(b=>{free(c);r(b)},"image/png"));
   setFixes([...fixes,f]);paint();
 }
 const segDist=(P,x,y)=>{let d=1e9;for(let i=0;i<P.length;i++){const a=P[i],b=P[i+1]||a,u=b[0]-a[0],v=b[1]-a[1],l=u*u+v*v,t=l?Math.max(0,Math.min(1,((x-a[0])*u+(y-a[1])*v)/l)):0;d=Math.min(d,(x-a[0]-u*t)**2+(y-a[1]-v*t)**2)}return Math.sqrt(d)};
@@ -89,11 +89,11 @@ async function fillIn(l,tell){
   const cv=(W,H)=>{const e=document.createElement("canvas");e.width=W;e.height=H;return e};
   const mc=cv(w,h),q=mc.getContext("2d",{willReadFrequently:true});q.lineCap=q.lineJoin="round";q.strokeStyle=q.fillStyle="#fff";
   for(const o of l){q.lineWidth=o.r*L*2+2;q.beginPath();o.p.forEach((p,i)=>q[i?"lineTo":"moveTo"](p[0]*L+X0-x0,p[1]*L+Y0-y0));const e=o.p.at(-1);q.lineTo(e[0]*L+X0-x0+.01,e[1]*L+Y0-y0);q.stroke();if(o.fill)q.fill()}
-  const M=q.getImageData(0,0,w,h).data;let n=0;for(let i=3;i<M.length;i+=4)n+=M[i]>0;
+  const M=q.getImageData(0,0,w,h).data;free(mc);let n=0;for(let i=3;i<M.length;i+=4)n+=M[i]>0;
   const z=Math.max(1,Math.max(w,h)/600,Math.sqrt(n/42000)),R=3;
   // 크기별 그림 묶음: 0번이 가장 크다
   const lv=[];for(let k=z;;k*=2){const W=Math.max(8,Math.round(w/k)),H=Math.max(8,Math.round(h/k)),e=cv(W,H),t=e.getContext("2d",{willReadFrequently:true});
-    t.imageSmoothingQuality="high";t.drawImage(src,x0,y0,w,h,0,0,W,H);const D=t.getImageData(0,0,W,H).data,I=new Float32Array(W*H*3),hole=new Uint8Array(W*H);for(let i=0;i<W*H;i++)for(let j=0;j<3;j++)I[i*3+j]=D[i*4+j];
+    t.imageSmoothingQuality="high";t.drawImage(src,x0,y0,w,h,0,0,W,H);const D=t.getImageData(0,0,W,H).data;free(e);const I=new Float32Array(W*H*3),hole=new Uint8Array(W*H);for(let i=0;i<W*H;i++)for(let j=0;j<3;j++)I[i*3+j]=D[i*4+j];
     for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(M[(y*w+x)*4+3]>0)hole[Math.min(H-1,y*H/h|0)*W+Math.min(W-1,x*W/w|0)]=1;
     // 줄이면서 물건 색이 번진 가장자리도 함께 채운다
     if(k>1){const o=hole.slice();for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(o[y*W+x])for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1]])if(x+u>=0&&x+u<W&&y+v>=0&&y+v<H)hole[(y+v)*W+x+u]=1}

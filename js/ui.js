@@ -37,10 +37,10 @@ function autoColor(){ // 밝기 분포와 회색에 가까운 부분의 색을 �
 function shrink(w,h){
   let c=src;
   while(c.width>w*2){const n=document.createElement("canvas");n.width=Math.ceil(c.width/2);n.height=Math.ceil(c.height/2);
-    n.getContext("2d").drawImage(c,0,0,n.width,n.height);c=n}
+    n.getContext("2d").drawImage(c,0,0,n.width,n.height);if(c!==src)free(c);c=n}
   const n=document.createElement("canvas");n.width=w;n.height=h;
-  const x=n.getContext("2d",{willReadFrequently:true});x.imageSmoothingQuality="high";x.drawImage(c,0,0,w,h);
-  return{w,h,data:x.getImageData(0,0,w,h).data};
+  const x=n.getContext("2d",{willReadFrequently:true});x.imageSmoothingQuality="high";x.drawImage(c,0,0,w,h);if(c!==src)free(c);
+  const data=x.getImageData(0,0,w,h).data;free(n);return{w,h,data};
 }
 function shape(){ // 자를 비율
   const L=Math.max(src.width,src.height),w=src.width/L,h=src.height/L;
@@ -94,7 +94,7 @@ function piece(m,box,s){ // 확대한 부분만 원본에서 읽어 또렷하게
   const x=Math.max(0,Math.floor(Math.min(...X))-3),y=Math.max(0,Math.floor(Math.min(...Y))-3),w=Math.min(src.width,Math.ceil(Math.max(...X))+3)-x,h=Math.min(src.height,Math.ceil(Math.max(...Y))+3)-y;
   const g=Math.min(1,s*1.2/L,2400/Math.max(w,h)),W=Math.max(1,Math.round(w*g)),H=Math.max(1,Math.round(h*g)),c=document.createElement("canvas");c.width=W;c.height=H;
   const t=c.getContext("2d",{willReadFrequently:true});t.imageSmoothingQuality="high";t.drawImage(src,x,y,w,h,0,0,W,H);
-  return{w:W,h:H,data:t.getImageData(0,0,W,H).data,L:L*g,cx:(src.width/2-x)*W/w,cy:(src.height/2-y)*H/h};
+  const data=t.getImageData(0,0,W,H).data;free(c);return{w:W,h:H,data,L:L*g,cx:(src.width/2-x)*W/w,cy:(src.height/2-y)*H/h};
 }
 function histogram(D){ // 빨강·초록·파랑이 밝기마다 얼마나 있는지
   const c=$("hist");if(c.hidden)return;const N=64,h=[0,1,2].map(()=>new Float32Array(N+2));
@@ -167,7 +167,7 @@ function apply(s){ // 작업대를 그때 상태로 맞춘다
 }
 function resetAll(){ // 보정하기 전으로. 이것도 되돌리기로 되살릴 수 있다
   if(!src||filling)return;daubs=[];if(!touched(snap()))return paint(),say("아직 보정한 것이 없습니다.");
-  mark();apply({A:zeroA(),C:zeroC(),ratio:0,look:"원본",mode:"",turns:0,guides:[],base:null,crop:null,fixes:[],F});if(tab==="look")setTimeout(drawLooks,60);
+  mark();torn=[];apply({A:zeroA(),C:zeroC(),ratio:0,look:"원본",mode:"",turns:0,guides:[],base:null,crop:null,fixes:[],F});if(tab==="look")setTimeout(drawLooks,60);
   say("보정하기 전으로 되돌렸습니다.");
 }
 
@@ -223,7 +223,7 @@ async function prepare(){ // 한 장씩 작은 그림을 만들고 보관한다 
     const i=todo[0];await opening;
     if(files.includes(i)){
       try{
-        if(!i.thumb){const o=await read(i.file);let c=small(o.im);o.im.src="";for(let n=o.spin;n>0;n--)c=turn(c);if(!i.thumb)await setThumb(i,c)}
+        if(!i.thumb){const o=await read(i.file).catch(async e=>{if(e.unread)throw e;await later(400);return read(i.file)});let c=small(o.im);o.im.src="";for(let n=o.spin;n>0;n--)c=turn(c);if(!i.thumb)await setThumb(i,c)}
         if(files.includes(i)&&!i.gone)try{await store("readwrite",(a,f)=>{a.put(infoOf(i));f.add(i.file,i.id)});i.saved=true;
           i.file=null}catch(e){lost++}
       }catch(e){if(i!==now){e.unread?cut++:bad.push(i);files=files.filter(f=>f!==i);chosen.delete(i);i.el?.remove()}}
@@ -238,15 +238,19 @@ async function remove(l){
   for(const i of l)i.gone=true;
   try{await drop(l)}catch(e){if(l.some(i=>i.saved)){for(const i of l)i.gone=false;return say("사진을 빼지 못했습니다. 다시 해 보세요.")}}
   files=files.filter(i=>!l.includes(i));for(const i of l)if(i.url)URL.revokeObjectURL(i.url);
-  if(l.includes(now)){now=src=prev=exif=cache=null;segs=null;guides=[];A=zeroA();C=zeroC();ratio=0;look="원본";mode="";turns=0;crop=null;past=[];mini=null;fixes=[]}
+  if(l.includes(now)){release();guides=[];A=zeroA();C=zeroC();ratio=0;look="원본";mode="";turns=0;crop=null;past=[];mini=null;fixes=[]}
   setPicking(false);list();say(`${l.length}장을 뺐습니다.`);
 }
 async function load(item,to="adj"){
   if(opening)return;
   let free;opening=new Promise(r=>free=r);
   let o;say("사진을 여는 중입니다…",true);await rest();
-  try{await keepEdits();o=await bring(item)}
-  catch(e){return say(e.unread?"파일을 읽지 못했습니다. 카드 연결을 확인하고 다시 골라 주세요.":RAW.test(item.name)?"이 RAW 파일은 열 수 없습니다. 같은 사진의 JPG를 골라 주세요.":"이 사진은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.")}
+  try{await keepEdits();
+    try{o=await bring(item)}catch(e){if(e.lost)throw e;release();await later(500);o=await bring(item,.5)}} // 메모리가 모자라거나 연결이 끊겼으면 비우고 한 번 더
+  catch(e){release();if($("gal").hidden)setGal(true);
+    if(e.lost)return say("이 앱에 보관한 원본을 찾지 못했습니다. 사진첩에서 다시 가져와 주세요.",true);
+    if(item.saved&&!RAW.test(item.name))return say(`사진을 불러오지 못했습니다. 사진과 보정은 그대로 있으니, 앱을 완전히 닫았다가 다시 열어 주세요. (${e.name||""} ${String(e.message||"").slice(0,60)})`,true);
+    return say(e.unread?"파일을 읽지 못했습니다. 카드 연결을 확인하고 다시 골라 주세요.":RAW.test(item.name)?"이 RAW 파일은 열 수 없습니다. 같은 사진의 JPG를 골라 주세요.":"이 사진은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.")}
   finally{opening=null;free()}
   $("gal").hidden=true;$("ed").inert=false;tab=to;$("dial").hidden=to!=="fix"&&to!=="crop";
   status();render();say(o.info);go(to);return true;

@@ -116,17 +116,22 @@ function rawOrient(a){
 }
 
 /* ---------- 열기와 저장 ---------- */
-async function decode(blob){const url=URL.createObjectURL(blob);try{const im=new Image();im.src=url;await im.decode();return im}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}}
+const free=c=>{if(c&&c.getContext)c.width=c.height=1}; // 다 쓴 그림판은 바로 비운다. 아이폰은 모두 합쳐 384MB까지만 쓸 수 있다
+const later=ms=>new Promise(r=>setTimeout(r,ms));
+async function decode(blob){for(let n=0;;n++){const url=URL.createObjectURL(blob);try{const im=new Image();im.src=url;await im.decode();return im}catch(e){if(n)throw e;await later(150)}finally{setTimeout(()=>URL.revokeObjectURL(url),1000)}}}
+const patchOf=f=>f.data?new Blob([f.data],{type:"image/png"}):f.blob;
 function turn(s){const c=document.createElement("canvas");c.width=s.height;c.height=s.width;const x=c.getContext("2d");x.translate(c.width,0);x.rotate(Math.PI/2);x.drawImage(s,0,0);x.setTransform(1,0,0,1,0,0);s.width=s.height=1;return c}
 
 /* ---------- 모든 사진: 가져온 사진을 이 기기 안(브라우저 저장소)에만 보관 ----------
    info에는 목록에 필요한 것만, file에는 원본을 따로 넣어 목록이 빨리 열리게 한다 */
-const db=new Promise((ok,no)=>{const q=indexedDB.open("photo",1);
+const connect=()=>new Promise((ok,no)=>{const q=indexedDB.open("photo",1);
   q.onupgradeneeded=()=>{q.result.createObjectStore("info",{keyPath:"id"});q.result.createObjectStore("file")};
-  q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
-db.catch(()=>{});
-async function store(mode,work){const d=await db;return new Promise((ok,no)=>{const t=d.transaction(["info","file"],mode);const q=work(t.objectStore("info"),t.objectStore("file"));
-  t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error)})}
+  q.onsuccess=()=>{q.result.onclose=()=>{db=null};ok(q.result)};q.onerror=()=>no(q.error)});
+let db=connect();db.catch(()=>{});
+async function store(mode,work){ // 아이폰은 앱이 뒤에 가 있는 동안 저장소 연결을 끊기도 한다. 그러면 새로 이어서 한 번 더 한다
+  try{return await store1(mode,work)}catch(e){if(!/InvalidState|Unknown/.test(e?.name))throw e;db=null;await later(120);return store1(mode,work)}}
+async function store1(mode,work){db??=connect();const mine=db;let d;try{d=await mine}catch(e){if(db===mine)db=null;throw e}return new Promise((ok,no)=>{const t=d.transaction(["info","file"],mode);const q=work(t.objectStore("info"),t.objectStore("file"));
+  t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error||Object.assign(Error("abort"),{name:"UnknownError"}))})}
 const infoOf=i=>({id:i.id,name:i.name,size:i.size,ar:i.ar,thumb:i.thumb,edit:i.edit});
 const fileOf=async i=>i.file||await store("readonly",(a,f)=>f.get(i.id));
 const touched=e=>!!e&&(KEYS.some(k=>Math.abs(e.A[k])>.05)||colored(e.C)||!!e.ratio||!!e.turns||!!e.crop||!!e.fixes?.length);
@@ -137,15 +142,17 @@ async function setThumb(i,c){const ar=c.width/c.height,b=await new Promise(r=>c.
 function renderPlain(){plain=true;render();plain=false} // 자르기 화면이어도 완성된 모습으로 그린다
 function keepEdits(){ // 지금 고치던 내용과 보정된 작은 그림을 남긴다
   if(!now||!src)return Promise.resolve();
-  const i=now;compare(false);renderPlain();i.edit=snap();
-  const wait=[];i.edit.fixes=fixes.map(({t,x,y,w,h,W,H,ready})=>{const o={t,x,y,w,h,W,H};wait.push(ready.then(b=>{o.blob=b}));return o});
+  const i=now;compare(false);renderPlain();i.edit=snap();const left=torn;
+  const wait=[];i.edit.fixes=fixes.map(({t,x,y,w,h,W,H,ready})=>{const o={t,x,y,w,h,W,H};wait.push(ready.then(async b=>{o.blob=b;try{o.data=await b.arrayBuffer()}catch(e){}}));return o}).concat(left);
   return setThumb(i,small($("pic"))).then(()=>Promise.all(wait)).then(()=>{if(i.saved&&!i.gone&&files.includes(i))return store("readwrite",a=>{a.put(infoOf(i))})}).catch(()=>{});
 }
 // 원본(file)에 쓰는 곳은 처음 넣는 add 한 곳뿐. add는 이미 있는 것을 덮어쓰지 못한다
 const drop=l=>store("readwrite",(a,f)=>{for(const i of l){a.delete(i.id);f.delete(i.id)}});
 function setPrev(q){const k=Math.min(1,PREVIEW*q/Math.max(src.width,src.height));prevMul=q;
   prev=shrink(Math.max(1,Math.round(src.width*k)),Math.max(1,Math.round(src.height*k)));cache=whole=null}
-function useSource(c){src=c;zoom={k:1,x:0,y:0};view=null;daubs=[];setPrev(1);segs=null;guides=[];A=zeroA();mode="";mini=null}
+let torn=[]; // 읽지 못한 지운 자리. 버리지 않고 그대로 간직한다
+function release(){free(src);if(now)for(const f of fixes)f.px=null;now=src=prev=cache=whole=mini=exif=null;segs=null;fixes=[];past=[];kept=null} // 다음 사진을 열기 전에 앞 사진의 메모리를 비운다
+function useSource(c){if(src!==c)free(src);src=c;zoom={k:1,x:0,y:0};view=null;daubs=[];setPrev(1);segs=null;guides=[];A=zeroA();mode="";mini=null}
 async function read(file){ // 사진 파일 → 그림, 돌릴 횟수, 촬영 정보
   let info="",got=null,im,spin=1,buf;try{buf=await file.arrayBuffer()}catch(e){throw Object.assign(Error("read"),{unread:true})}
   if(RAW.test(file.name)){
@@ -155,17 +162,20 @@ async function read(file){ // 사진 파일 → 그림, 돌릴 횟수, 촬영 �
   if(!im){im=await decode(/\.(hei[cf]|hif)$/i.test(file.name)&&!file.type?new Blob([buf],{type:"image/heic"}):file);try{got=readExif(buf)}catch(e){}}
   return{im,got,info,spin:{3:2,6:1,8:3}[spin]||0};
 }
-async function bring(item){ // 사진과 그 사진의 보정 값을 작업대에 올린다
-  const o=await read(await fileOf(item)),im=o.im,w=im.naturalWidth,h=im.naturalHeight;o.dim=o.spin%2?{w:h,h:w}:{w,h};const k=Math.min(1,Math.sqrt(MAXPX/(w*h)));
+async function bring(item,tight=1){ // 사진과 그 사진의 보정 값을 작업대에 올린다. tight: 메모리가 모자랄 때 작업용 그림을 줄이는 정도
+  release();const file=await fileOf(item);if(!file)throw Object.assign(Error("원본 없음"),{lost:true});
+  const o=await read(file),im=o.im,w=im.naturalWidth,h=im.naturalHeight;o.dim=o.spin%2?{w:h,h:w}:{w,h};const k=Math.min(1,Math.sqrt(MAXPX*tight/(w*h)));
   let c=document.createElement("canvas");c.width=Math.floor(w*k);c.height=Math.floor(h*k);
-  const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality="high";x.drawImage(im,0,0,c.width,c.height);im.src="";
+  const x=c.getContext("2d");if(!x){free(c);throw Error("메모리 부족")}x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality="high";x.drawImage(im,0,0,c.width,c.height);im.src="";
   const e=item.edit;
   let at=0;const to=k=>{for(;at%4!==k;at++)c=turn(c)},done=[];for(let n=o.spin;n>0;n--)c=turn(c);
-  for(const f of e?.fixes||[]){ // 지운 자리를 차례대로 다시 얹는다
-    const p=await decode(f.blob);to(f.t);const a=c.width/f.W,b=c.height/f.H,g={t:f.t,x:Math.round(f.x*a),y:Math.round(f.y*b),w:Math.max(1,Math.round(f.w*a)),h:Math.max(1,Math.round(f.h*b)),W:c.width,H:c.height,ready:Promise.resolve(f.blob)},z=c.getContext("2d");
+  const bad=[];let again;for(const f of e?.fixes||[]){ // 지운 자리를 차례대로 다시 얹는다
+    let p=null,blob=patchOf(f);try{p=await decode(blob)}catch(x){ // 켜 둔 동안 못 읽게 됐으면 저장소에서 새로 꺼내 본다
+      try{again??=await store("readonly",a=>a.get(item.id));const g=again?.edit?.fixes?.find(g=>g.t===f.t&&g.x===f.x&&g.y===f.y&&g.w===f.w&&g.h===f.h);blob=patchOf(g);p=await decode(blob)}catch(y){bad.push(f);continue}}
+    to(f.t);const a=c.width/f.W,b=c.height/f.H,g={t:f.t,x:Math.round(f.x*a),y:Math.round(f.y*b),w:Math.max(1,Math.round(f.w*a)),h:Math.max(1,Math.round(f.h*b)),W:c.width,H:c.height,ready:Promise.resolve(blob)},z=c.getContext("2d");
     g.px=z.getImageData(g.x,g.y,g.w,g.h);z.drawImage(p,g.x,g.y,g.w,g.h);done.push(g)}
-  to(e?.turns||0);fixes=done;
-  useSource(c);full=o.dim;now=item;exif=o.got;past=[];name=item.name.replace(/\.[^.]+$/,"")||"사진";
+  to(e?.turns||0);
+  useSource(c);fixes=done;torn=bad;if(bad.length)o.info=[o.info,`지운 자리 ${bad.length}곳은 불러오지 못했습니다. 그 자리는 다시 지워 주세요.`].filter(Boolean).join(" ");full=o.dim;now=item;exif=o.got;past=[];name=item.name.replace(/\.[^.]+$/,"")||"사진";
   ({A,C,ratio,look,mode,turns,guides,base,crop=null}=e?{...e,A:{...e.A},C:{...zeroC(),...e.C},guides:[...e.guides]}:{A:zeroA(),C:zeroC(),ratio:0,look:"원본",mode:"",turns:0,guides:[],base:null});
   const f=o.got?lens(o.got,c.width,c.height):0;lensKnown=!!f;F=e&&KEYS.some(k=>e.A[k])?e.F||.85:f||PHONE; // 예전에 맞춰 둔 사진은 그때 값 그대로
   return o;
