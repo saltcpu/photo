@@ -146,7 +146,7 @@ async function store(mode,work){ // 아이폰은 앱이 뒤에 가 있는 동안
   try{return await store1(mode,work)}catch(e){if(!/InvalidState|Unknown/.test(e?.name))throw e;db=null;await later(120);return store1(mode,work)}}
 async function store1(mode,work){db??=connect();const mine=db;let d;try{d=await mine}catch(e){if(db===mine)db=null;throw e}return new Promise((ok,no)=>{const t=d.transaction(["info","file"],mode);const q=work(t.objectStore("info"),t.objectStore("file"));
   t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error||Object.assign(Error("abort"),{name:"UnknownError"}))})}
-const infoOf=i=>({id:i.id,name:i.name,size:i.size,ar:i.ar,thumb:i.thumb,edit:i.edit});
+const infoOf=i=>({id:i.id,name:i.name,size:i.size,ar:i.ar,thumb:i.thumb,edit:i.edit,fav:!!i.fav});
 const fileOf=async i=>i.file||await store("readonly",(a,f)=>f.get(i.id));
 const touched=e=>!!e&&(KEYS.some(k=>Math.abs(e.A[k])>.05)||colored(e.C)||!!e.ratio||!!e.turns||!!e.crop||!!e.fixes?.length);
 const small=c=>{const k=Math.min(1,480/Math.max(c.width||c.naturalWidth,c.height||c.naturalHeight)),n=document.createElement("canvas");

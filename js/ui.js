@@ -185,37 +185,41 @@ let ready=false,picking=false,chosen=new Set(),busy=false,todo=[],opening=null,l
 function tile(i){
   if(!i.el){i.el=document.createElement("button");i.el.className="ph";i.el.item=i;i.el.onclick=()=>{
     if(swept)return void(swept=false);if(picking){chosen.has(i)?chosen.delete(i):chosen.add(i);tile(i);status()}else if(!opening)load(i)}}
-  const e=i.el;e.style.setProperty("--r",Math.min(5,Math.max(.3,i.ar||1.5)));e.setAttribute("aria-label",i.name);
+  const e=i.el;e.style.setProperty("--r",Math.min(5,Math.max(.3,i.ar||1.5)));e.setAttribute("aria-label",i.name+(i.fav?", 즐겨찾기":""));e.classList.toggle("fav",!!i.fav);
   if(picking)e.setAttribute("aria-pressed",chosen.has(i));else e.removeAttribute("aria-pressed");
   if(i.shown!==i.thumb){if(i.url)URL.revokeObjectURL(i.url);i.url=URL.createObjectURL(i.thumb);i.shown=i.thumb}
   if(!i.url){e.textContent=i.name;return}
   if(!i.img){i.img=new Image();i.img.alt="";i.img.decoding="async";e.replaceChildren(i.img,document.createElement("u"))}
   if(i.img.src!==i.url)i.img.src=i.url;
 }
+let favOnly=false,reel=[]; // favOnly: 즐겨찾기만 보는 중. reel: 목록에 보이던 차례(옆으로 밀어 넘길 때 쓴다)
+const shown=()=>favOnly?files.filter(i=>i.fav):files;
+const reelNow=()=>{const r=reel.filter(i=>files.includes(i));return r.includes(now)?r:files};
 function status(){
-  $("gs").textContent=picking?(chosen.size?`${chosen.size}장 선택했습니다`:"누르거나 옆으로 끌어 선택하세요"):todo.length?`${files.length}장 · ${todo.length}장 준비 중`:`${files.length}장`;
-  $("sel").textContent=picking?"취소":"선택";$("sel").disabled=!files.length;$("gal").classList.toggle("pickm",picking);
-  $("gadd").hidden=picking||!files.length;$("gdel").hidden=!picking;$("del").disabled=$("autoall").disabled=$("saveall").disabled=!chosen.size;$("saveall").textContent=chosen.size?`${chosen.size}장 사진 앱에 저장`:"사진 앱에 저장";$("all").textContent=chosen.size&&chosen.size===files.length?"모두 해제":"모두 선택";
-  $("sel").hidden=$("gs").hidden=$("grid").hidden=!files.length;$("hello").hidden=!ready||!!files.length;
-  $("gal").classList.toggle("first",!$("hello").hidden);
+  const L=shown();document.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-selected",!!b.dataset.f===favOnly));$("fav").setAttribute("aria-pressed",!!now?.fav);$("nofav").hidden=!files.length||!!L.length;
+  $("gs").textContent=picking&&chosen.size?`${chosen.size}장 선택됨`:todo.length?`${L.length}장 · ${todo.length}장 준비 중`:`${L.length}장`;
+  $("sel").textContent=picking?"취소":"선택";$("sel").disabled=!L.length;$("gal").classList.toggle("pickm",picking);
+  $("gadd").hidden=picking||!files.length;$("gdel").hidden=!picking;$("del").disabled=$("autoall").disabled=$("saveall").disabled=!chosen.size;$("saveall").textContent=chosen.size?`${chosen.size}장 사진 앱에 저장`:"사진 앱에 저장";$("all").textContent=chosen.size&&chosen.size===L.length?"모두 해제":"모두 선택";
+  $("sel").hidden=!files.length;$("grid").hidden=!L.length;$("gs").hidden=!files.length;$("hello").hidden=!ready||!!files.length;
+  const first=!$("hello").hidden;$("gal").classList.toggle("first",first);document.querySelector("meta[name=theme-color]").content=first&&!$("gal").hidden?"#fcfaf6":"#000000"; // 사진이 없는 첫 화면만 크림색
 }
-function list(){files.forEach(tile);$("grid").replaceChildren(...files.map(i=>i.el),document.createElement("i"));status()}
+function list(){files.forEach(tile);reel=[...shown()];$("grid").replaceChildren(...reel.map(i=>i.el),document.createElement("i"));status()}
 function setGal(v){if(v)folded=false;if(v&&$("gal").hidden)keepEdits();setPicking(false);$("gal").hidden=!v;$("ed").inert=v;if(v){list();say("")}else paint()}
 function setPicking(v){picking=v;chosen.clear();files.forEach(tile);status()}
 /* 고르는 중에 옆으로 끌면 지나간 사진이 모두 골라진다. 이미 고른 사진에서 시작하면 반대로 빠진다 */
 let sweep=null,swept=false,press=null;const grid=$("grid"),tileAt=(x,y)=>document.elementFromPoint(x,y)?.closest?.(".ph")?.item;
-function sweepTo(){const r=grid.getBoundingClientRect(),i=tileAt(Math.max(r.left+4,Math.min(r.right-4,sweep.x)),Math.max(r.top+4,Math.min(r.bottom-4,sweep.y))),n=i?files.indexOf(i):-1;if(n>=0)sweep.to=n;
+function sweepTo(){const r=grid.getBoundingClientRect(),i=tileAt(Math.max(r.left+4,Math.min(r.right-4,sweep.x)),Math.max(r.top+4,Math.min(r.bottom-4,sweep.y))),n=i?shown().indexOf(i):-1;if(n>=0)sweep.to=n;
   const a=Math.min(sweep.from,sweep.to),b=Math.max(sweep.from,sweep.to);
-  files.forEach((f,k)=>{const v=k>=a&&k<=b?sweep.add:sweep.had.has(f);if(v!==chosen.has(f)){v?chosen.add(f):chosen.delete(f);tile(f)}});status()}
+  shown().forEach((f,k)=>{const v=k>=a&&k<=b?sweep.add:sweep.had.has(f);if(v!==chosen.has(f)){v?chosen.add(f):chosen.delete(f);tile(f)}});status()}
 function sweepRun(){if(!sweep?.on)return;const r=grid.getBoundingClientRect(),e=70,up=r.top+e-sweep.y,dn=sweep.y-r.bottom+e,v=up>0?-Math.min(up,e):dn>0?Math.min(dn,e):0;if(v){const t=grid.scrollTop;grid.scrollTop+=v*.22;if(grid.scrollTop!==t)sweepTo()}requestAnimationFrame(sweepRun)}
 grid.onpointerdown=e=>{swept=false;const i=picking&&!sweep?.on&&e.isPrimary&&!e.button&&e.target.closest(".ph")?.item;sweep=i?{i,x0:e.clientX,y0:e.clientY,id:e.pointerId}:null;
   clearTimeout(press?.t);press=null;const g=!picking&&!opening&&e.isPrimary&&!e.button&&e.target.closest(".ph")?.item; // 사진을 꾹 누르면 고르기가 시작되고, 그대로 끌면 이어서 골라진다
-  if(g)press={x:e.clientX,y:e.clientY,t:setTimeout(()=>{press=null;if(picking||opening||!files.includes(g))return;setPicking(true);chosen.add(g);tile(g);status();swept=true;const n=files.indexOf(g);
+  if(g)press={x:e.clientX,y:e.clientY,t:setTimeout(()=>{press=null;if(picking||opening||!files.includes(g))return;setPicking(true);chosen.add(g);tile(g);status();swept=true;const n=shown().indexOf(g);
     sweep={i:g,id:e.pointerId,x:e.clientX,y:e.clientY,on:true,had:new Set(),add:true,from:n,to:n};try{grid.setPointerCapture(e.pointerId)}catch(x){}sweepRun()},450)}};
 const unpress=()=>{clearTimeout(press?.t);press=null};grid.onscroll=unpress;grid.oncontextmenu=e=>e.preventDefault();
 grid.onpointermove=e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>9)unpress();if(!sweep||e.pointerId!==sweep.id)return;sweep.x=e.clientX;sweep.y=e.clientY;
   if(!sweep.on){const dx=Math.abs(sweep.x-sweep.x0),dy=Math.abs(sweep.y-sweep.y0);if(Math.max(dx,dy)<9)return;if(e.pointerType!=="mouse"&&dy>dx){sweep=null;return}
-    Object.assign(sweep,{on:true,had:new Set(chosen),add:!chosen.has(sweep.i),from:files.indexOf(sweep.i)});sweep.to=sweep.from;swept=true;grid.setPointerCapture(e.pointerId);sweepRun()}
+    Object.assign(sweep,{on:true,had:new Set(chosen),add:!chosen.has(sweep.i),from:shown().indexOf(sweep.i)});sweep.to=sweep.from;swept=true;grid.setPointerCapture(e.pointerId);sweepRun()}
   sweepTo()};
 grid.onpointerup=grid.onpointercancel=()=>{unpress();sweep=null;if(swept)setTimeout(()=>swept=false,60)};
 grid.addEventListener("touchmove",e=>{if(sweep?.on&&e.cancelable)e.preventDefault()},{passive:false});grid.ondragstart=e=>e.preventDefault();
@@ -226,7 +230,7 @@ async function openAll(input){
   const t=Date.now(),fresh=[],had=[];
   ok.forEach((file,n)=>{const old=[...files,...fresh].find(i=>i.name===file.name&&i.size===file.size);
     if(old)had.push(old);else fresh.push({id:`${t}-${String(n).padStart(5,"0")}`,name:file.name,size:file.size,file})});
-  files=[...fresh,...files];todo.push(...fresh);
+  favOnly=false;files=[...fresh,...files];todo.push(...fresh);
   if(ok.length===1){list();await load(fresh[0]||had[0])}
   else{setGal(true);$("grid").scrollTop=0;if(had.length)say(`이미 가져온 ${had.length}장은 건너뛰었습니다.`)}
   prepare();
@@ -270,6 +274,10 @@ async function load(item,to="adj",quiet){
   status();render();say(o.info);go(to);return true;
 }
 $("sel").onclick=()=>setPicking(!picking);
+/* 즐겨찾기: 사진 정보와 함께 이 앱 안에만 보관한다 */
+document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{const v=!!b.dataset.f;if(v===favOnly)return;favOnly=v;chosen.clear();list();if(picking&&!shown().length)setPicking(false);$("grid").scrollTop=0});
+$("fav").onclick=async()=>{const i=now;if(!i)return;i.fav=!i.fav;tile(i);status();say(i.fav?"즐겨찾기에 넣었습니다.":"즐겨찾기에서 뺐습니다.");
+  if(i.saved)try{await store("readwrite",a=>{a.put(infoOf(i))})}catch(e){i.fav=!i.fav;tile(i);status();say("즐겨찾기를 저장하지 못했습니다. 다시 눌러 보세요.")}};
 /* 사진 정보 */
 $("info").onclick=async()=>{
   if(!now||!src)return;const i=now,b=await fileOf(i).then(f=>f.arrayBuffer()).catch(()=>null);if(!b)return say("사진 파일을 읽지 못했습니다. 앱을 닫았다가 다시 열어 주세요.");
@@ -286,7 +294,7 @@ $("info").onclick=async()=>{
   $("facts").replaceChildren(...rows.flatMap(([k,v])=>{const t=document.createElement("dt"),e=document.createElement("dd");t.textContent=k;e.textContent=v;return[t,e]}));$("meta").showModal();$("meta").scrollTop=0;
 };
 $("metano").onclick=()=>$("meta").close();
-$("all").onclick=()=>{const every=chosen.size===files.length;files.forEach(i=>every?chosen.delete(i):chosen.add(i));files.forEach(tile);status()};
+$("all").onclick=()=>{const L=shown(),every=chosen.size===L.length;L.forEach(i=>every?chosen.delete(i):chosen.add(i));files.forEach(tile);status()};
 $("del").onclick=()=>{$("askt").textContent=`${chosen.size}장을 앱에서 삭제할까요?`;$("ask").showModal()};
 $("no").onclick=()=>$("ask").close();$("yes").onclick=()=>{$("ask").close();remove([...chosen])};
 $("add").onclick=$("add0").onclick=()=>$("from").showModal();$("fromno").onclick=()=>$("from").close();
@@ -435,7 +443,7 @@ const lift=e=>{
 };
 stage.addEventListener("pointerup",lift,true);stage.addEventListener("pointercancel",lift,true);
 /* 좌우로 밀어 이전·다음 사진 보기: 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전 */
-const swipes=()=>zoom.k===1&&!drawing&&(tab==="look"||tab==="adj"), neighbor=dx=>files[files.indexOf(now)+(dx<0?1:-1)], calm=matchMedia("(prefers-reduced-motion:reduce)");
+const swipes=()=>zoom.k===1&&!drawing&&(tab==="look"||tab==="adj"), neighbor=dx=>{const r=reelNow();return r[r.indexOf(now)+(dx<0?1:-1)]}, calm=matchMedia("(prefers-reduced-motion:reduce)");
 function unswipe(){const v=$("view"),t=v.style.transform;if(!t)return;v.style.transform="";if(!calm.matches)v.animate([{transform:t},{transform:"none"}],160)}
 async function flip(dx){
   const i=neighbor(dx),v=$("view");if(!i){unswipe();return say(dx<0?"마지막 사진입니다.":"첫 번째 사진입니다.")}
@@ -444,7 +452,7 @@ async function flip(dx){
   g.id="next";g.alt="";g.src=i.url||"";g.style.width=h*a+"px";g.style.height=h+"px";if(i.url)st.append(g);
   const away=v.animate([{transform:from},{transform:`translateX(${-far}px)`}],t),come=g.animate([{transform:`translate(-50%,-50%) translateX(${far+(parseFloat(from.slice(11))||0)}px)`},{transform:"translate(-50%,-50%)"}],t);
   let ok;try{ok=await load(i,tab,true);if(ok&&i.url)await come.finished.catch(()=>{})}finally{away.cancel();v.style.transform="";g.remove()}
-  if(ok){if($("msg").hidden)say(`${files.indexOf(now)+1} / ${files.length}`)}
+  if(ok){if($("msg").hidden){const r=reelNow();say(`${r.indexOf(now)+1} / ${r.length}`)}}
 }
 /* 누르고 있으면 원본 보기. 보정·프리셋의 사진 위에서는 색만, 도형에서는 고른 부분의 원본, 종횡비에서는 잘린 뒤의 모습, 그 밖의 배경에서는 전체. 맞추기·자르기에서는 옆으로 움직이면 눈금처럼 각도가 바뀐다 */
 let hold=null,aim=null;const arm=ms=>{clearTimeout(hold.t);hold.t=setTimeout(()=>{if(fingers.size<2&&!opening)cmp(hold.kind)},ms)};
