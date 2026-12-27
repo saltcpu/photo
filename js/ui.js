@@ -64,7 +64,7 @@ function render(){
   if(!src)return;
   const m=matrix(comparing?zeroA():A),cropping=tab==="crop"&&!comparing&&!plain,fr=frameBox(m);let box=cropping?view||wide(m):fr;
   if(!cropping&&!comparing){const want=Math.min(2,1/Math.max(fr.w,fr.h));if(want>prevMul*1.25&&PREVIEW*prevMul<Math.max(src.width,src.height))setPrev(want)} // 작게 잘라도 흐리지 않게
-  const st=$("stage"),room=st.clientHeight-8-dialH(),fit=Math.min(st.clientWidth/box.w,room/box.h);
+  const st=$("stage"),room=st.clientHeight-8-dialH(),tall=cropping?src.height>src.width:fr.h>fr.w,fit=Math.min(st.clientWidth/box.w,room*(tall?.9:1)/box.h); // 세로 사진은 위아래가 꽉 차 보이지 않게 조금 작게
   if(fit<=0)return;
   const big=!cropping&&!plain&&zoom.k>1,k=big?fit*zoom.k:fit;let V;
   if(big){ // 화면에 보이는 부분만 그린다
