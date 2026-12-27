@@ -175,7 +175,7 @@ let ready=false,picking=false,chosen=new Set(),busy=false,todo=[],opening=null,l
 function tile(i){
   if(!i.el){i.el=document.createElement("button");i.el.className="ph";i.el.item=i;i.el.onclick=()=>{
     if(swept)return void(swept=false);if(picking){chosen.has(i)?chosen.delete(i):chosen.add(i);tile(i);status()}else if(!opening)load(i)}}
-  const e=i.el;e.style.setProperty("--r",Math.min(2.6,Math.max(.5,i.ar||1.5)));e.setAttribute("aria-label",i.name+(touched(i.edit)?", 보정함":""));
+  const e=i.el;e.style.setProperty("--r",Math.min(5,Math.max(.3,i.ar||1.5)));e.setAttribute("aria-label",i.name+(touched(i.edit)?", 보정함":""));
   if(picking)e.setAttribute("aria-pressed",chosen.has(i));else e.removeAttribute("aria-pressed");
   if(i.shown!==i.thumb){if(i.url)URL.revokeObjectURL(i.url);i.url=URL.createObjectURL(i.thumb);i.shown=i.thumb}
   if(!i.url){e.textContent=i.name;return}
