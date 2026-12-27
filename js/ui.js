@@ -136,18 +136,18 @@ function dial(){
   const e=$("dial");if(e.hidden)return;const c=e.firstChild,d=devicePixelRatio||1,w=e.clientWidth,h=e.clientHeight,x=c.getContext("2d");
   c.width=w*d;c.height=h*d;x.scale(d,d);const r=A.roll,R=w*.9;
   for(let i=Math.max(-45,Math.ceil(r-w/2/DEG));i<=Math.min(45,r+w/2/DEG);i++){const dx=(i-r)*DEG,y=R-Math.sqrt(R*R-dx*dx),big=i%5===0;
-    x.globalAlpha=Math.max(.15,1-Math.abs(dx)/(w*.55));x.fillStyle=i===0?"#7fb0ff":"#fff";const H=big?12:5;x.fillRect(w/2+dx-(big?1:.75),h-10-y-H,big?2:1.5,H)}
-  x.globalAlpha=1;x.fillStyle="#7fb0ff";x.fillRect(w/2-1,h-30,2,24);
+    x.globalAlpha=Math.max(.15,1-Math.abs(dx)/(w*.55));x.fillStyle="#fff";const H=big?12:5;x.fillRect(w/2+dx-(big?1:.75),h-10-y-H,big?2:1.5,H)}
+  x.globalAlpha=1;x.fillStyle="#fff";x.fillRect(w/2-1,h-30,2,24);
   const t=(Math.round(r*100)/100||0).toFixed(2)+"°";$("v-roll").textContent=t;e.setAttribute("aria-valuenow",r.toFixed(2));e.setAttribute("aria-valuetext",t);
 }
 const isV=g=>Math.abs(g.b[1]-g.a[1])>Math.abs(g.b[0]-g.a[0]);
-let timer;
+let timer,group="light"; // group: 보정 화면에서 마지막으로 펼친 묶음
 function say(t,keep){clearTimeout(timer);($("gal").hidden?$("stage"):$("gal")).append($("msg"));$("msg").textContent=t;$("msg").hidden=!t;if(t&&!keep)timer=setTimeout(()=>$("msg").hidden=true,4000)}
 const rest=()=>new Promise(r=>setTimeout(r,40));
 function go(t){
-  tab=t;opened="";view=null;$("stage").classList.toggle("low",t==="fix"||t==="crop");if(t!=="fix")setDraw(false);daubs=[];
+  tab=t;opened="";view=null;$("stage").classList.toggle("low",t==="fix"||t==="crop");$("stage").classList.toggle("cut",t==="crop");if(t!=="fix")setDraw(false);daubs=[];
   document.querySelectorAll(".row").forEach(r=>r.hidden=r.dataset.t!==t);$("dial").hidden=t!=="fix"&&t!=="crop";$("size").hidden=t!=="heal";$("over").classList.toggle("draw",t==="heal");$("hist").hidden=t!=="look"&&t!=="adj";
-  openPanel("");if(t==="look"){render();drawLooks()}
+  openPanel(t==="adj"?group:"");if(t==="look"){render();drawLooks()}
 }
 function openPanel(p){opened=p;$("panel").hidden=!p;document.querySelectorAll("[data-p]").forEach(d=>d.hidden=d.dataset.p!==p);paint()}
 function drawLooks(){ // 프리셋마다 지금 사진으로 작은 미리보기
@@ -185,7 +185,7 @@ function tile(i){
 }
 function status(){
   $("gs").textContent=picking?(chosen.size?`${chosen.size}장 선택했습니다`:"누르거나 옆으로 끌어 선택하세요"):todo.length?`${files.length}장 · ${todo.length}장 준비 중`:`${files.length}장`;
-  $("sel").lastChild.textContent=picking?"취소":"선택";$("sel").className=picking?"":"k";$("sel").firstChild.style.display=picking?"none":"";$("sel").disabled=!files.length;$("gal").classList.toggle("pickm",picking);
+  $("sel").textContent=picking?"취소":"선택";$("sel").disabled=!files.length;$("gal").classList.toggle("pickm",picking);
   $("gadd").hidden=picking;$("gdel").hidden=!picking;$("del").disabled=$("autoall").disabled=$("saveall").disabled=!chosen.size;$("saveall").textContent=chosen.size?`${chosen.size}장 사진 앱에 저장`:"사진 앱에 저장";$("all").textContent=chosen.size&&chosen.size===files.length?"모두 해제":"모두 선택";
   $("sel").hidden=$("gs").hidden=$("grid").hidden=!files.length;$("hello").hidden=!ready||!!files.length;
 }
@@ -255,7 +255,8 @@ $("sel").onclick=()=>setPicking(!picking);
 $("all").onclick=()=>{const every=chosen.size===files.length;files.forEach(i=>every?chosen.delete(i):chosen.add(i));files.forEach(tile);status()};
 $("del").onclick=()=>{$("askt").textContent=`${chosen.size}장을 앱에서 뺄까요?`;$("ask").showModal()};
 $("no").onclick=()=>$("ask").close();$("yes").onclick=()=>{$("ask").close();remove([...chosen])};
-document.querySelectorAll("[data-in]").forEach(b=>b.onclick=()=>b.dataset.in==="sd"?$("sdhelp").showModal():$(b.dataset.in).click());
+$("add").onclick=()=>$("from").showModal();$("fromno").onclick=()=>$("from").close();
+document.querySelectorAll("[data-in]").forEach(b=>b.onclick=()=>{$("from").close();b.dataset.in==="sd"?$("sdhelp").showModal():$(b.dataset.in).click()});
 $("sdgo").onclick=()=>{$("sd").click();$("sdhelp").close()};$("sdno").onclick=()=>$("sdhelp").close();
 addEventListener("visibilitychange",()=>{if(document.hidden&&$("gal").hidden)keepEdits()});
 
@@ -265,7 +266,7 @@ const panel=(p,h)=>document.querySelector(`[data-p=${p}]`).innerHTML=h;
 panel("geo",GEO.map(g=>slider(g[0],g[1],g[2],.1)).join(""));
 for(const g in GROUP)panel(g,GROUP[g].map(k=>slider(k,COL.find(c=>c[0]===k)[1],100,1,g==="grain"?0:-100)).join(""));
 $("looks").innerHTML=LOOKS.map(l=>`<button><canvas></canvas>${l[0]}</button>`).join("");
-$("ratio").innerHTML=RATIO.map(r=>{if(r[1]<0)return`<button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M9 12h6M12 9v6"/></svg>자유</button>`;const w=r[1]>1?20:r[1]?18*r[1]:18,h=r[1]>1?20/r[1]:18;return`<button><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="${12-w/2}" y="${12-h/2}" width="${w}" height="${h}"${r[1]?"":' stroke-dasharray="3 3"'}/></svg>${r[0]}</button>`}).join("");
+$("ratio").innerHTML=RATIO.map(r=>`<button>${r[0]}</button>`).join("");
 let held=false; // 막대를 한 번 끄는 동안은 되돌리기 한 칸
 const wire=(k,f)=>{$(k).oninput=e=>{if(!held){mark();held=true}f(+e.target.value)};$(k).onchange=()=>{held=false;paint()};$("v-"+k).onclick=()=>{mark();f(DEF[k]||0)}};
 for(const[k]of GEO)wire(k,v=>{A[k]=v;mode="";paint()});
@@ -275,7 +276,7 @@ document.querySelectorAll("#looks button").forEach((b,i)=>b.onclick=()=>setLook(
 $("auto").onclick=()=>setLook(look==="자동"?0:1);
 document.querySelectorAll("#ratio button").forEach((b,i)=>b.onclick=()=>{const v=RATIO[i][1];mark();view=null;crop=v<0?{...frameBox(matrix(A))}:null;ratio=v;paint();if(v<0)say("흰 테두리를 끌어 자르세요. 두 손가락으로 벌리면 사진만 커집니다.")});
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{go(b.dataset.go);if(b.dataset.go==="heal"&&!fixes.length)say(HINT[tool])});
-document.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>openPanel(opened===b.dataset.o?"":b.dataset.o));
+document.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{const o=opened===b.dataset.o?"":b.dataset.o;if(tab==="adj")group=o;openPanel(o)});
 let longed=false,lp; // 되돌리기(또는 뒤로가기) 단추를 길게 누르면 재설정 단추가 나온다
 for(const[id,job]of[["undo",undo],["lib",()=>setGal(true)]]){const b=$(id);
   b.onpointerdown=()=>{longed=false;clearTimeout(lp);lp=setTimeout(()=>{if(!src||filling)return;longed=true;const r=$("reset");r.hidden=false;r.style.left=Math.max(12,Math.min(innerWidth-r.offsetWidth-12,b.getBoundingClientRect().left+b.offsetWidth/2-r.offsetWidth/2))-$("bar").getBoundingClientRect().left+"px"},500)};
@@ -298,8 +299,6 @@ $("draw").onclick=()=>{setDraw(!drawing);if(drawing)say("사진 위에서 기둥
 let kept=null;
 function compare(v){if(comparing===v)return;if(v){kept=fixes;setFixes([])}else if(kept){setFixes(kept);kept=null}comparing=v} // 원본 보기에서는 지운 것도 되살린다
 const cmp=v=>{if(comparing!==v&&src){compare(v);paint()}};
-let since=0;$("cmp").onpointerdown=()=>{since=Date.now();cmp(true)};$("cmp").onclick=()=>{if(Date.now()-since<300)say("누르고 있는 동안 원본이 보입니다.")};$("cmp").onkeydown=e=>{if(e.key===" "||e.key==="Enter")cmp(true)};
-$("cmp").onkeyup=$("cmp").onblur=()=>cmp(false);$("cmp").oncontextmenu=e=>e.preventDefault();
 addEventListener("pointerup",()=>cmp(false));addEventListener("pointercancel",()=>{cmp(false);drag=null});
 const pos=e=>{const r=$("over").getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 /* 자르기 틀 끌기: 모서리와 변은 크기, 안쪽은 위치 */
