@@ -8,11 +8,13 @@ function inside(b,m){const[w,h]=half();
 const biggest=(m,w,h)=>{const[a,b]=half();return cropBox(m,a*2,b*2,w,h)}; // w:h 비율로 사진 안에 들어가는 가장 큰 틀
 function reach(f,m){if(inside(f(1),m))return f(1);let a=0,b=1;for(let i=0;i<22;i++){const t=(a+b)/2;if(inside(f(t),m))a=t;else b=t}return f(a)}
 function frameBox(m){
-  if(!crop||comparing)return cropBox(m,...shape());
+  if(!crop||comparing==="full")return cropBox(m,...shape());
   const c=crop,x=c.x+c.w/2,y=c.y+c.h/2,f=t=>({x:x-c.w*t/2,y:y-c.h*t/2,w:c.w*t,h:c.h*t});
   if(inside(c,m))return c;
   const b=inside(f(.02),m)?reach(f,m):null;return b&&b.w>.03&&b.h>.03?b:biggest(m,c.w,c.h);
 }
+function partOf(f,m,o){ // 고른 자리(f)의 가운데가 원본에서 어디인지 찾아, 같은 크기로 그 자리를 잡는다
+  const p=fwd(o,...inv(m,f.x+f.w/2,f.y+f.h/2));return slide({x:p[0]-f.w/2,y:p[1]-f.h/2,w:f.w,h:f.h},o)}
 const quad=m=>{const[w,h]=half();return[[-w,-h],[w,-h],[w,h],[-w,h]].map(p=>fwd(m,p[0],p[1]))};
 function wide(m){const q=quad(m),X=q.map(p=>p[0]),Y=q.map(p=>p[1]),x=Math.min(...X),y=Math.min(...Y),w=Math.max(...X)-x,h=Math.max(...Y)-y,g=.05*Math.max(w,h);
   return{x:x-g,y:y-g,w:w+2*g,h:h+2*g}}
@@ -45,7 +47,7 @@ function shrink(w,h){
 }
 function shape(){ // 자를 비율
   const L=Math.max(src.width,src.height),w=src.width/L,h=src.height/L;
-  return ratio>0&&!comparing?[w,h,ratio,1]:[w,h,w,h];
+  return ratio>0&&comparing!=="full"?[w,h,ratio,1]:[w,h,w,h];
 }
 let queued=false;
 function paint(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;render()})}}
@@ -64,7 +66,9 @@ function render(){
   off("[data-go]",b=>{const t=b.dataset.go;b.setAttribute("aria-selected",t===tab);b.classList.toggle("dot",!!used[t])});
   off("[data-sub]",b=>b.setAttribute("aria-selected",b.dataset.sub===tab));
   if(!src)return;
-  const m=matrix(comparing?zeroA():A),cropping=framed()&&!comparing&&!plain,fr=frameBox(m);let box=cropping?view||wide(m):fr;
+  // 원본 보기 세 가지. color: 모양은 그대로 색만, part: 고른 부분의 원본, full: 사진 전체의 원본
+  const part=comparing==="part",m1=matrix(comparing==="full"?zeroA():A),m=part?matrix(zeroA()):m1,cropping=framed()&&comparing!=="full"&&!plain,f1=frameBox(m1),fr=part?partOf(f1,m1,m):f1;let box=cropping?view||wide(m1):fr;
+  if(part&&cropping){const s=fr.w/f1.w;box={x:fr.x+(box.x-f1.x)*s,y:fr.y+(box.y-f1.y)*s,w:box.w*s,h:box.h*s}} // 화면의 틀은 제자리에 두고 안의 사진만 바뀐다
   if(!cropping&&!comparing){const want=Math.min(2,1/Math.max(fr.w,fr.h));if(want>prevMul*1.25&&PREVIEW*prevMul<Math.max(src.width,src.height))setPrev(want)} // 작게 잘라도 흐리지 않게
   const st=$("stage"),room=st.clientHeight-8-dialH(),tall=cropping?src.height>src.width:fr.h>fr.w,fit=Math.min(st.clientWidth/box.w,room*(tall?.9:1)/box.h); // 세로 사진은 위아래가 꽉 차 보이지 않게 조금 작게
   if(fit<=0)return;
@@ -74,7 +78,7 @@ function render(){
     box={x:at(zoom.x,fr.x,fr.w,w),y:at(zoom.y,fr.y,fr.h,h),w,h};if(!comparing){zoom.x=box.x+w/2;zoom.y=box.y+h/2}
     V=[(box.x-fr.x)/fr.w,(box.y-fr.y)/fr.h,w/fr.w,h/fr.h]}
   let sb=fr,pc=zoom.k;if(cropping){sb=wide(m);pc=sb.w/box.w;V=[(box.x-sb.x)/sb.w,(box.y-sb.y)/sb.h,box.w/sb.w,box.h/sb.h]}
-  $("fit").hidden=!(big||cropping&&view);$("fit").textContent=Math.round(pc*100)+"%";$("fit").setAttribute("aria-label",`${Math.round(pc*100)}% 크기로 보는 중. 눌러서 전체 보기`);
+  if(!part)$("fit").hidden=!(big||cropping&&view);if(!comparing)$("fit").textContent=Math.round(pc*100)+"%";$("fit").setAttribute("aria-label",`${Math.round(pc*100)}% 크기로 보는 중. 눌러서 전체 보기`);
   const cw=Math.max(1,Math.round(box.w*k)),ch=Math.max(1,Math.round(box.h*k));
   $("view").style.width=cw+"px";$("view").style.height=ch+"px";
   const q=Math.min(devicePixelRatio||1,PREVIEW/Math.max(cw,ch)),W=Math.max(2,Math.round(cw*q)),H=Math.max(2,Math.round(ch*q));
@@ -108,6 +112,7 @@ function histogram(D){ // 빨강·초록·파랑이 밝기마다 얼마나 있�
 }
 function overlay(){
   const{m,box,cw,ch}=frame,c=$("over"),d=devicePixelRatio||1;c.width=cw*d;c.height=ch*d;
+  if(comparing==="part"&&frame.crop){const x=c.getContext("2d"),f=onScreen();x.scale(d,d);x.beginPath();x.rect(-9,-9,cw+18,ch+18);x.rect(f.x,f.y,f.w,f.h);x.fillStyle="#000";x.fill("evenodd");return}
   if(comparing||plain||!frame.crop&&tab!=="fix"&&!stroke&&!daubs.length)return;
   const x=c.getContext("2d");x.scale(d,d);
   if(stroke||daubs.length){x.lineCap=x.lineJoin="round";
@@ -333,7 +338,7 @@ $("ok").onclick=async()=>{ // 맞추고 자른 것을 적용해 보여 주고, �
   say(v?"적용하고 저장했습니다.":v===false||!todo.includes(i)?"적용했지만 저장하지 못했습니다. 휴대폰 저장 공간을 확인해 주세요.":"적용했습니다.")};
 $("draw").onclick=()=>{setDraw(!drawing);if(drawing)say("사진 위에서 기둥이나 수평선을 따라 그으세요.");paint()};
 let kept=null;
-function compare(v){if(comparing===v)return;if(v){kept=fixes;setFixes([])}else if(kept){setFixes(kept);kept=null}comparing=v} // 원본 보기에서는 지운 것도 되살린다
+function compare(v){if(comparing===v)return;if(v){if(v!=="color"){kept=fixes;setFixes([])}}else if(kept){setFixes(kept);kept=null}comparing=v} // 원본 보기에서는 지운 것도 되살린다
 const cmp=v=>{if(comparing!==v&&src){compare(v);paint()}};
 addEventListener("pointerup",()=>cmp(false));addEventListener("pointercancel",()=>{cmp(false);drag=null});
 const pos=e=>{const r=$("over").getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
@@ -427,8 +432,8 @@ async function flip(dx){
   v.style.opacity=.3;const ok=await load(i,tab);v.style.opacity=v.style.transform="";
   if(ok){if(!calm.matches)v.animate([{transform:`translateX(${dx<0?70:-70}px)`,opacity:.3},{transform:"none",opacity:1}],200);if($("msg").hidden)say(`${files.indexOf(now)+1} / ${files.length}`)}
 }
-/* 사진 바깥의 배경: 누르고 있으면 원본 보기. 맞추기·자르기에서는 옆으로 움직이면 눈금처럼 각도가 바뀐다 */
-let hold=null,aim=null;const arm=ms=>{clearTimeout(hold.t);hold.t=setTimeout(()=>{if(fingers.size<2&&!opening)cmp(true)},ms)};
+/* 누르고 있으면 원본 보기. 보정·프리셋의 사진 위에서는 색만, 자르기에서는 고른 부분만, 그 밖의 배경에서는 전체. 맞추기·자르기에서는 옆으로 움직이면 눈금처럼 각도가 바뀐다 */
+let hold=null,aim=null;const arm=ms=>{clearTimeout(hold.t);hold.t=setTimeout(()=>{if(fingers.size<2&&!opening)cmp(hold.kind)},ms)};
 function endAim(back){const a=aim;aim=null;if(!a?.on)return;turning=false;if(back){past.pop();({A,mode}=a.old)}paint()}
 addEventListener("pointermove",e=>{if(!aim||e.pointerId!==aim.id)return;
   if(!aim.on){ // 멈춰 있으면 원본, 움직이면 각도. 원본을 보는 중에는 손떨림에 돌아가지 않게 더 크게 움직여야 한다
@@ -438,10 +443,10 @@ addEventListener("pointermove",e=>{if(!aim||e.pointerId!==aim.id)return;
 for(const t of["pointerup","pointercancel"])addEventListener(t,e=>{if(e.pointerId===aim?.id)endAim()},true);
 $("main").addEventListener("pointerdown",e=>{
   clearTimeout(hold?.t);if(e.button||!e.isPrimary||!usable()||pull||e.target.closest("button,#dial"))return;
-  if(e.target===over&&!framed())return; // 자르기에서는 흰 틀 바깥이 모두 배경이다
-  if(tab==="fix"||tab==="crop")aim={id:e.pointerId,x:e.clientX,sx:e.clientX,sy:e.clientY,r:A.roll};
-  hold={x:e.clientX,y:e.clientY};arm(aim?200:150)});
-$("main").addEventListener("pointermove",e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)clearTimeout(hold.t)},true);
+  const onPic=e.target===over,geo=tab==="fix"||tab==="crop",hue=tab==="adj"||tab==="look";if(onPic&&!framed()&&!hue)return; // 자르기에서는 흰 틀 바깥이 모두 배경이다
+  if(geo)aim={id:e.pointerId,x:e.clientX,sx:e.clientX,sy:e.clientY,r:A.roll};
+  hold={x:e.clientX,y:e.clientY,kind:geo?"part":onPic?"color":"full",lim:onPic&&hue?5:10};arm(aim?200:onPic?250:150)});
+$("main").addEventListener("pointermove",e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>hold.lim)clearTimeout(hold.t)},true);
 for(const t of["pointerup","pointercancel"])addEventListener(t,()=>clearTimeout(hold?.t),true);
 $("main").addEventListener("contextmenu",e=>e.preventDefault());
 const fitAll=()=>{view=null;zoom={k:1,x:0,y:0};paint()};$("fit").onclick=fitAll;
