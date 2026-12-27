@@ -421,17 +421,19 @@ async function flip(dx){
   if(ok){if(!calm.matches)v.animate([{transform:`translateX(${dx<0?70:-70}px)`,opacity:.3},{transform:"none",opacity:1}],200);if($("msg").hidden)say(`${files.indexOf(now)+1} / ${files.length}`)}
 }
 /* 사진 바깥의 배경: 누르고 있으면 원본 보기. 맞추기·자르기에서는 옆으로 움직이면 눈금처럼 각도가 바뀐다 */
-let hold=null,aim=null;
+let hold=null,aim=null;const arm=ms=>{clearTimeout(hold.t);hold.t=setTimeout(()=>{if(fingers.size<2&&!opening)cmp(true)},ms)};
 function endAim(back){const a=aim;aim=null;if(!a?.on)return;turning=false;if(back){past.pop();({A,mode}=a.old)}paint()}
 addEventListener("pointermove",e=>{if(!aim||e.pointerId!==aim.id)return;
-  if(!aim.on){if(Math.abs(e.clientX-aim.x)<8)return;clearTimeout(hold?.t);cmp(false);aim.old={A:{...A},mode};mark();aim.on=turning=true;aim.x=e.clientX}
+  if(!aim.on){ // 멈춰 있으면 원본, 움직이면 각도. 원본을 보는 중에는 손떨림에 돌아가지 않게 더 크게 움직여야 한다
+    if(!comparing&&hold&&Math.hypot(e.clientX-aim.sx,e.clientY-aim.sy)>2){aim.sx=e.clientX;aim.sy=e.clientY;arm(300)} // 천천히라도 움직이는 동안은 원본을 띄우지 않는다
+    if(Math.abs(e.clientX-aim.x)<(comparing?18:5))return;clearTimeout(hold?.t);cmp(false);aim.old={A:{...A},mode};mark();aim.on=turning=true;aim.x=e.clientX}
   setRoll(aim.r-(e.clientX-aim.x)/DEG)},true);
 for(const t of["pointerup","pointercancel"])addEventListener(t,e=>{if(e.pointerId===aim?.id)endAim()},true);
 $("main").addEventListener("pointerdown",e=>{
   clearTimeout(hold?.t);if(e.button||!e.isPrimary||!usable()||pull||e.target.closest("button,#dial"))return;
   if(e.target===over&&tab!=="crop")return; // 자르기에서는 흰 틀 바깥이 모두 배경이다
-  if(tab==="fix"||tab==="crop")aim={id:e.pointerId,x:e.clientX,r:A.roll};
-  hold={x:e.clientX,y:e.clientY,t:setTimeout(()=>{if(fingers.size<2&&!opening)cmp(true)},200)}});
+  if(tab==="fix"||tab==="crop")aim={id:e.pointerId,x:e.clientX,sx:e.clientX,sy:e.clientY,r:A.roll};
+  hold={x:e.clientX,y:e.clientY};arm(aim?300:200)});
 $("main").addEventListener("pointermove",e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)clearTimeout(hold.t)},true);
 for(const t of["pointerup","pointercancel"])addEventListener(t,()=>clearTimeout(hold?.t),true);
 $("main").addEventListener("contextmenu",e=>e.preventDefault());
