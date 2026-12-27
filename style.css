@@ -17,7 +17,6 @@ svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-l
 #bar{touch-action:none;position:relative;display:flex;justify-content:space-between;align-items:center;height:64px;padding:8px 14px}
 #bar button{width:48px;padding:0;background:none;display:grid;place-items:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #bar>div{display:flex}
-#ok svg{width:36px;height:36px;padding:7px;border-radius:50%;background:#fff;color:#111;stroke-width:2.75}#ok:active svg{background:#d0d0d0}
 #bar #reset{position:absolute;z-index:4;top:56px;width:auto;padding:0 22px;border-radius:24px;background:#fff;color:#111;box-shadow:0 4px 18px rgba(0,0,0,.6)}
 #hist{touch-action:none}
 #hist{flex:0 1 150px;height:34px;margin:0 6px 0 auto;opacity:.9}
@@ -51,6 +50,12 @@ svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-l
 .row button{flex:none;background:none;color:var(--soft);font-size:14px;font-weight:400;min-height:48px;padding:4px;position:relative;white-space:nowrap;border-radius:8px}
 .row button[aria-pressed=true],.row button[aria-expanded=true]{color:#fff;font-weight:600;text-decoration:underline 2px;text-underline-offset:7px}
 .dot::after{content:"";position:absolute;width:4px;height:4px;border-radius:50%;background:#fff}.row .dot::after{right:0;top:12px}
+.ic{gap:2px}.ic button{flex:1 0 44px;display:grid;justify-items:center;align-content:center;gap:6px;min-height:60px;font-size:12px;padding:6px 1px}
+.row.ic button[aria-pressed=true],.row.ic button[aria-expanded=true]{text-decoration:none;background:rgba(255,255,255,.12)}
+#sub{display:flex;justify-content:center;gap:28px}#sub button{background:none;color:var(--soft);font-weight:400;font-size:15px;min-height:44px;padding:4px 8px}
+#sub button[aria-selected=true]{color:#fff;font-weight:600;text-decoration:underline 2px;text-underline-offset:8px}
+#cbar{display:flex;align-items:center;justify-content:space-between;max-width:640px;margin:4px auto 0;padding:2px calc(var(--side) - 12px)}#cbar h2{font-size:16px}
+#cbar button{width:48px;padding:0;background:none;display:grid;place-items:center}#cbar #ok svg{stroke-width:2.25}
 #looks{max-width:640px;padding-bottom:6px}#looks button{flex:0 0 68px;font-size:13px;display:grid;justify-items:center;gap:6px;text-decoration:none}#looks canvas{width:56px;height:56px;object-fit:cover;border-radius:6px;background:var(--up)}
 #looks button[aria-pressed=true] canvas{outline:2px solid #fff;outline-offset:2px}
 #tabs{display:flex;padding:4px calc(var(--side) - 10px) 6px;justify-content:space-between;max-width:640px;margin:auto}
