@@ -154,11 +154,11 @@ const small=c=>{const k=Math.min(1,480/Math.max(c.width||c.naturalWidth,c.height
   const x=n.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,n.width,n.height);x.imageSmoothingQuality="high";x.drawImage(c,0,0,n.width,n.height);return n};
 async function setThumb(i,c){const ar=c.width/c.height,b=await new Promise(r=>c.toBlob(r,"image/jpeg",.82));c.width=c.height=1;if(b){i.thumb=b;i.ar=ar;tile(i)}}
 function renderPlain(){plain=true;render();plain=false} // 자르기 화면이어도 완성된 모습으로 그린다
-function keepEdits(){ // 지금 고치던 내용과 보정된 작은 그림을 남긴다
+function keepEdits(){ // 지금 고치던 내용과 보정된 작은 그림을 남긴다. 보관했으면 true, 못 했으면 false
   if(!now||!src)return Promise.resolve();
   const i=now;compare(false);renderPlain();i.edit=snap();const left=torn;
   const wait=[];i.edit.fixes=fixes.map(({t,x,y,w,h,W,H,ready})=>{const o={t,x,y,w,h,W,H};wait.push(ready.then(async b=>{o.blob=b;try{o.data=await b.arrayBuffer()}catch(e){}}));return o}).concat(left);
-  return setThumb(i,small($("pic"))).then(()=>Promise.all(wait)).then(()=>{if(i.saved&&!i.gone&&files.includes(i))return store("readwrite",a=>{a.put(infoOf(i))})}).catch(()=>{});
+  return setThumb(i,small($("pic"))).then(()=>Promise.all(wait)).then(()=>{if(i.saved&&!i.gone&&files.includes(i))return store("readwrite",a=>{a.put(infoOf(i))}).then(()=>true)}).catch(()=>false);
 }
 // 원본(file)에 쓰는 곳은 처음 넣는 add 한 곳뿐. add는 이미 있는 것을 덮어쓰지 못한다
 const drop=l=>store("readwrite",(a,f)=>{for(const i of l){a.delete(i.id);f.delete(i.id)}});

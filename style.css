@@ -17,6 +17,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-l
 #bar{position:relative;display:flex;justify-content:space-between;align-items:center;height:64px;padding:8px 14px}
 #bar button{width:48px;padding:0;background:none;display:grid;place-items:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #bar>div{display:flex}
+#ok svg{width:36px;height:36px;padding:7px;border-radius:50%;background:#fff;color:#111;stroke-width:2.75}#ok:active svg{background:#d0d0d0}
 #bar #reset{position:absolute;z-index:4;top:56px;width:auto;padding:0 22px;border-radius:24px;background:#fff;color:#111;box-shadow:0 4px 18px rgba(0,0,0,.6)}
 #hist{touch-action:none}
 #hist{flex:0 1 150px;height:34px;margin:0 6px 0 auto;opacity:.9}

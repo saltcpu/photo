@@ -146,7 +146,7 @@ function say(t,keep){clearTimeout(timer);($("gal").hidden?$("stage"):$("gal")).a
 const rest=()=>new Promise(r=>setTimeout(r,40));
 function go(t){
   tab=t;opened="";view=null;$("stage").classList.toggle("low",t==="fix"||t==="crop");$("stage").classList.toggle("cut",t==="crop");if(t!=="fix")setDraw(false);daubs=[];
-  document.querySelectorAll(".row").forEach(r=>r.hidden=r.dataset.t!==t);$("dial").hidden=t!=="fix"&&t!=="crop";$("size").hidden=t!=="heal";$("over").classList.toggle("draw",t==="heal");$("hist").hidden=t!=="look"&&t!=="adj";
+  document.querySelectorAll(".row").forEach(r=>r.hidden=r.dataset.t!==t);$("dial").hidden=t!=="fix"&&t!=="crop";$("size").hidden=t!=="heal";$("over").classList.toggle("draw",t==="heal");$("hist").hidden=t!=="look"&&t!=="adj";$("ok").hidden=t!=="fix"&&t!=="crop";
   openPanel(t==="adj"?group:"");if(t==="look"){render();drawLooks()}
 }
 function openPanel(p){opened=p;$("panel").hidden=!p;document.querySelectorAll("[data-p]").forEach(d=>d.hidden=d.dataset.p!==p);paint()}
@@ -319,6 +319,9 @@ document.querySelectorAll("[data-auto]").forEach(b=>b.onclick=async()=>{
   guides=[];A=a;mode=b.dataset.auto;paint();say(note||(KEYS.every(k=>Math.abs(a[k])<.1)?"이미 똑바른 사진입니다.":"맞췄습니다."));
 });
 $("rot").onclick=()=>{mark();useSource(turn(src));if(crop)crop={x:-crop.y-crop.h,y:crop.x,w:crop.h,h:crop.w};if(ratio>0)crop=null;turns=(turns+1)%4;paint()};
+$("ok").onclick=async()=>{ // 맞추고 자른 것을 적용해 보여 주고, 앱 안에 바로 보관한다
+  if(!usable())return;const i=now,kept=keepEdits();go("adj");const v=await kept;if(now!==i||!$("gal").hidden)return;
+  say(v?"적용하고 저장했습니다.":v===false||!todo.includes(i)?"적용했지만 저장하지 못했습니다. 휴대폰 저장 공간을 확인해 주세요.":"적용했습니다.")};
 $("draw").onclick=()=>{setDraw(!drawing);if(drawing)say("사진 위에서 기둥이나 수평선을 따라 그으세요.");paint()};
 let kept=null;
 function compare(v){if(comparing===v)return;if(v){kept=fixes;setFixes([])}else if(kept){setFixes(kept);kept=null}comparing=v} // 원본 보기에서는 지운 것도 되살린다
