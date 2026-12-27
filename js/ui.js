@@ -197,7 +197,7 @@ function status(){
   $("sel").textContent=picking?"취소":"선택";$("sel").disabled=!files.length;$("gal").classList.toggle("pickm",picking);
   $("gadd").hidden=picking||!files.length;$("gdel").hidden=!picking;$("del").disabled=$("autoall").disabled=$("saveall").disabled=!chosen.size;$("saveall").textContent=chosen.size?`${chosen.size}장 사진 앱에 저장`:"사진 앱에 저장";$("all").textContent=chosen.size&&chosen.size===files.length?"모두 해제":"모두 선택";
   $("sel").hidden=$("gs").hidden=$("grid").hidden=!files.length;$("hello").hidden=!ready||!!files.length;
-  const first=!$("hello").hidden;$("gal").classList.toggle("first",first);document.querySelector("meta[name=theme-color]").content=first&&!$("gal").hidden?"#ffffff":"#000000"; // 사진이 없는 첫 화면만 흰색
+  $("gal").classList.toggle("first",!$("hello").hidden);
 }
 function list(){files.forEach(tile);$("grid").replaceChildren(...files.map(i=>i.el),document.createElement("i"));status()}
 function setGal(v){if(v)folded=false;if(v&&$("gal").hidden)keepEdits();setPicking(false);$("gal").hidden=!v;$("ed").inert=v;if(v){list();say("")}else paint()}
