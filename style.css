@@ -14,7 +14,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-l
 #ed{position:fixed;inset:0;display:flex;flex-direction:column}
 #main{flex:1;min-height:0;display:flex;flex-direction:column}
 #main{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#bar{position:relative;display:flex;justify-content:space-between;align-items:center;height:64px;padding:8px 14px}
+#bar{touch-action:none;position:relative;display:flex;justify-content:space-between;align-items:center;height:64px;padding:8px 14px}
 #bar button{width:48px;padding:0;background:none;display:grid;place-items:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #bar>div{display:flex}
 #ok svg{width:36px;height:36px;padding:7px;border-radius:50%;background:#fff;color:#111;stroke-width:2.75}#ok:active svg{background:#d0d0d0}

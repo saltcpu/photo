@@ -387,13 +387,13 @@ stage.addEventListener("pointerdown",e=>{
   if(e.isPrimary&&!e.defaultPrevented)fingers.clear();
   fingers.set(e.pointerId,[e.clientX,e.clientY]);
   if(fingers.size===1){grip={x:e.clientX,y:e.clientY,z:{...zoom},t:Date.now()};if(e.target!==over||tab!=="heal"&&tab!=="crop")stage.setPointerCapture(e.pointerId);return}
-  e.stopPropagation();multi=true;tapped=null;stroke=drag=null;pressing=false;unswipe();clearTimeout(hold?.t);if(pull){if(pull.moved){past.pop();({crop,ratio,view}=pull.back);render()}pull=null}overlay();pinch();
+  e.stopPropagation();endAim(true);multi=true;tapped=null;stroke=drag=null;pressing=false;unswipe();clearTimeout(hold?.t);if(pull){if(pull.moved){past.pop();({crop,ratio,view}=pull.back);render()}pull=null}overlay();pinch();
 },true);
 function pinch(){const[a,b]=[...fingers.values()],x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;grip={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,k:zoom.k,P:spotAt(x,y),b:{...frame.box},f:frame.crop&&{...frame.crop},did:grip?.did}}
 stage.addEventListener("pointermove",e=>{
   if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,[e.clientX,e.clientY]);
   if(multi){e.stopPropagation();if(fingers.size===2){const[a,b]=[...fingers.values()];const s=Math.hypot(a[0]-b[0],a[1]-b[1])/grip.d,x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;zooming=true;if(tab==="crop"){if(!grip.f)return;if(!grip.did){mark();grip.did=true}const r=over.getBoundingClientRect();cropZoom(s,grip.P,(x-r.left)/r.width,(y-r.top)/r.height,grip.b,grip.f,frame.m)}else zoomTo(grip.k*s,grip.P,x,y)}return}
-  const dx=e.clientX-grip.x,dy=e.clientY-grip.y;if(Math.hypot(dx,dy)>8)grip.moved=true;if(tab==="crop"||comparing)return;
+  const dx=e.clientX-grip.x,dy=e.clientY-grip.y;if(Math.hypot(dx,dy)>8)grip.moved=true;if(aim||tab==="crop"||comparing)return;
   if(swipes()){if(!grip.swipe&&Math.abs(dx)>14&&Math.abs(dx)>1.7*Math.abs(dy)){grip.swipe=true;pressing=false;overlay();clearTimeout(hold?.t)}if(grip.swipe)$("view").style.transform=`translateX(${neighbor(dx)?dx:dx/4}px)`;return}
   if(zoom.k>1&&grip.moved&&tab!=="heal"&&!drawing){zooming=true;zoom={k:zoom.k,x:grip.z.x-dx/frame.k,y:grip.z.y-dy/frame.k};paint()}
 },true);
@@ -415,10 +415,17 @@ async function flip(dx){
   v.style.opacity=.3;const ok=await load(i,tab);v.style.opacity=v.style.transform="";
   if(ok){if(!calm.matches)v.animate([{transform:`translateX(${dx<0?70:-70}px)`,opacity:.3},{transform:"none",opacity:1}],200);if($("msg").hidden)say(`${files.indexOf(now)+1} / ${files.length}`)}
 }
-/* 사진 바깥의 검은 배경을 누르고 있으면 원본 보기 */
-let hold=null;$("main").addEventListener("pointerdown",e=>{
+/* 사진 바깥의 배경: 누르고 있으면 원본 보기. 맞추기·자르기에서는 옆으로 움직이면 눈금처럼 각도가 바뀐다 */
+let hold=null,aim=null;
+function endAim(back){const a=aim;aim=null;if(!a?.on)return;turning=false;if(back){past.pop();({A,mode}=a.old)}paint()}
+addEventListener("pointermove",e=>{if(!aim||e.pointerId!==aim.id)return;
+  if(!aim.on){if(Math.abs(e.clientX-aim.x)<8)return;clearTimeout(hold?.t);cmp(false);aim.old={A:{...A},mode};mark();aim.on=turning=true;aim.x=e.clientX}
+  setRoll(aim.r-(e.clientX-aim.x)/DEG)},true);
+for(const t of["pointerup","pointercancel"])addEventListener(t,e=>{if(e.pointerId===aim?.id)endAim()},true);
+$("main").addEventListener("pointerdown",e=>{
   clearTimeout(hold?.t);if(e.button||!e.isPrimary||!usable()||pull||e.target.closest("button,#dial"))return;
-  if(e.target===over){if(tab!=="crop")return;const{box,cw,ch,m}=frame,p=pos(e),q=inv(m,box.x+p[0]/cw*box.w,box.y+p[1]/ch*box.h),[w,h]=half();if(Math.abs(q[0])<=w&&Math.abs(q[1])<=h)return}
+  if(e.target===over&&tab!=="crop")return; // 자르기에서는 흰 틀 바깥이 모두 배경이다
+  if(tab==="fix"||tab==="crop")aim={id:e.pointerId,x:e.clientX,r:A.roll};
   hold={x:e.clientX,y:e.clientY,t:setTimeout(()=>{if(fingers.size<2&&!opening)cmp(true)},200)}});
 $("main").addEventListener("pointermove",e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)clearTimeout(hold.t)},true);
 for(const t of["pointerup","pointercancel"])addEventListener(t,()=>clearTimeout(hold?.t),true);
@@ -431,8 +438,8 @@ addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||!usable()||tab==="crop"|
 for(const t of["gesturestart","gesturechange"])document.addEventListener(t,e=>e.preventDefault(),{passive:false}); // 아이폰에서 화면 전체가 커지지 않게
 
 /* 각도 눈금 돌리기 */
-let wheel=null;const setRoll=v=>{A.roll=Math.max(-45,Math.min(45,Math.abs(v)<.15&&wheel?0:v));mode="";paint()};
-$("dial").onpointerdown=e=>{if(e.button||wheel||e.target.id==="v-roll")return;$("dial").setPointerCapture(e.pointerId);wheel={x:e.clientX,r:A.roll}};
+let wheel=null;const setRoll=v=>{A.roll=Math.max(-45,Math.min(45,Math.abs(v)<.15&&turning?0:v));mode="";paint()};
+$("dial").onpointerdown=e=>{if(e.button||wheel||aim||e.target.id==="v-roll")return;$("dial").setPointerCapture(e.pointerId);wheel={x:e.clientX,r:A.roll}};
 $("dial").onpointermove=e=>{if(!wheel)return;const d=e.clientX-wheel.x;if(!turning){if(Math.abs(d)<3)return;mark();turning=true}setRoll(wheel.r-d/DEG)};
 $("dial").onpointerup=$("dial").onpointercancel=()=>{wheel=null;if(turning){turning=false;paint()}};
 $("dial").onkeydown=e=>{const d={ArrowLeft:-.1,ArrowRight:.1,PageDown:-1,PageUp:1}[e.key];if(d&&src){e.preventDefault();mark();setRoll(A.roll+d)}};
