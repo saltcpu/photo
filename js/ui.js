@@ -66,13 +66,13 @@ function render(){
   off("[data-go]",b=>{const t=b.dataset.go;b.setAttribute("aria-selected",t===tab);b.classList.toggle("dot",!!used[t])});
   off("[data-sub]",b=>b.setAttribute("aria-selected",b.dataset.sub===tab));
   if(!src)return;
-  // 원본 보기 세 가지. color: 모양은 그대로 색만, part: 고른 부분의 원본, full: 사진 전체의 원본
-  const part=comparing==="part",m1=matrix(comparing==="full"?zeroA():A),m=part?matrix(zeroA()):m1,cropping=framed()&&comparing!=="full"&&!plain,f1=frameBox(m1),fr=part?partOf(f1,m1,m):f1;let box=cropping?view||wide(m1):fr;
+  // 누르고 있는 동안 보여 줄 것. color: 모양은 그대로 색만 원본, part: 고른 부분의 원본, full: 사진 전체의 원본, result: 잘린 뒤의 모습을 화면 가득
+  const part=comparing==="part",result=comparing==="result",m1=matrix(comparing==="full"?zeroA():A),m=part?matrix(zeroA()):m1,cropping=framed()&&comparing!=="full"&&!result&&!plain,f1=frameBox(m1),fr=part?partOf(f1,m1,m):f1;let box=cropping?view||wide(m1):fr;
   if(part&&cropping){const s=fr.w/f1.w;box={x:fr.x+(box.x-f1.x)*s,y:fr.y+(box.y-f1.y)*s,w:box.w*s,h:box.h*s}} // 화면의 틀은 제자리에 두고 안의 사진만 바뀐다
-  if(!cropping&&!comparing){const want=Math.min(2,1/Math.max(fr.w,fr.h));if(want>prevMul*1.25&&PREVIEW*prevMul<Math.max(src.width,src.height))setPrev(want)} // 작게 잘라도 흐리지 않게
+  if(!cropping&&(!comparing||result)){const want=Math.min(2,1/Math.max(fr.w,fr.h));if(want>prevMul*1.25&&PREVIEW*prevMul<Math.max(src.width,src.height))setPrev(want)} // 작게 잘라도 흐리지 않게
   const st=$("stage"),room=st.clientHeight-8-dialH(),tall=cropping?src.height>src.width:fr.h>fr.w,fit=Math.min(st.clientWidth/box.w,room*(tall?.9:1)/box.h); // 세로 사진은 위아래가 꽉 차 보이지 않게 조금 작게
   if(fit<=0)return;
-  const big=!cropping&&!plain&&zoom.k>1,k=big?fit*zoom.k:fit;let V;
+  const big=!cropping&&!plain&&!result&&zoom.k>1,k=big?fit*zoom.k:fit;let V;
   if(big){ // 화면에 보이는 부분만 그린다
     const w=Math.min(fr.w,st.clientWidth/k),h=Math.min(fr.h,room/k),at=(c,a,l,s)=>Math.max(a,Math.min(a+l-s,c-s/2));
     box={x:at(zoom.x,fr.x,fr.w,w),y:at(zoom.y,fr.y,fr.h,h),w,h};if(!comparing){zoom.x=box.x+w/2;zoom.y=box.y+h/2}
@@ -86,7 +86,7 @@ function render(){
   if(!cache||cache.key!==key){const data=new Uint8ClampedArray(W*H*4);warp(sharp?piece(m,box,k*q):prev,data,W,H,0,H,m,box);cache={key,W,H,data,map:overall(m,sb).map}}
   const c=$("pic");if(c.width!==W||c.height!==H){c.width=W;c.height=H}
   const im=new ImageData(W,H);
-  if(comparing)im.data.set(cache.data);else color(cache.data,im.data,W,H,0,H,cropping?{...tables(C),vig:0}:tables(C),cache.map,V,box);
+  if(comparing&&!result)im.data.set(cache.data);else color(cache.data,im.data,W,H,0,H,cropping?{...tables(C),vig:0}:tables(C),cache.map,V,box);
   c.getContext("2d").putImageData(im,0,0);
   frame={m,box,cw,ch,fr,V,fit,k,crop:cropping?fr:null};overlay();histogram(im.data);
 }
@@ -337,7 +337,7 @@ $("ok").onclick=async()=>{ // 맞추고 자른 것을 적용해 보여 주고, �
   say(v?"적용하고 저장했습니다.":v===false||!todo.includes(i)?"적용했지만 저장하지 못했습니다. 휴대폰 저장 공간을 확인해 주세요.":"적용했습니다.")};
 $("draw").onclick=()=>{setDraw(!drawing);if(drawing)say("사진 위에서 기둥이나 수평선을 따라 그으세요.");paint()};
 let kept=null;
-function compare(v){if(comparing===v)return;if(v){if(v!=="color"){kept=fixes;setFixes([])}}else if(kept){setFixes(kept);kept=null}comparing=v} // 원본 보기에서는 지운 것도 되살린다
+function compare(v){if(comparing===v)return;if(v){if(v!=="color"&&v!=="result"){kept=fixes;setFixes([])}}else if(kept){setFixes(kept);kept=null}comparing=v} // 원본 보기에서는 지운 것도 되살린다
 const cmp=v=>{if(comparing!==v&&src){compare(v);paint()}};
 addEventListener("pointerup",()=>cmp(false));addEventListener("pointercancel",()=>{cmp(false);drag=null});
 const pos=e=>{const r=$("over").getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
@@ -435,7 +435,7 @@ async function flip(dx){
   let ok;try{ok=await load(i,tab,true);if(ok&&i.url)await come.finished.catch(()=>{})}finally{away.cancel();v.style.transform="";g.remove()}
   if(ok){if($("msg").hidden)say(`${files.indexOf(now)+1} / ${files.length}`)}
 }
-/* 누르고 있으면 원본 보기. 보정·프리셋의 사진 위에서는 색만, 자르기에서는 고른 부분만, 그 밖의 배경에서는 전체. 맞추기·자르기에서는 옆으로 움직이면 눈금처럼 각도가 바뀐다 */
+/* 누르고 있으면 원본 보기. 보정·프리셋의 사진 위에서는 색만, 도형에서는 고른 부분의 원본, 종횡비에서는 잘린 뒤의 모습, 그 밖의 배경에서는 전체. 맞추기·자르기에서는 옆으로 움직이면 눈금처럼 각도가 바뀐다 */
 let hold=null,aim=null;const arm=ms=>{clearTimeout(hold.t);hold.t=setTimeout(()=>{if(fingers.size<2&&!opening)cmp(hold.kind)},ms)};
 function endAim(back){const a=aim;aim=null;if(!a?.on)return;turning=false;if(back){past.pop();({A,mode}=a.old)}paint()}
 addEventListener("pointermove",e=>{if(!aim||e.pointerId!==aim.id)return;
@@ -448,7 +448,7 @@ $("main").addEventListener("pointerdown",e=>{
   clearTimeout(hold?.t);if(e.button||!e.isPrimary||!usable()||pull||e.target.closest("button,#dial"))return;
   const onPic=e.target===over,geo=tab==="fix"||tab==="crop",hue=tab==="adj"||tab==="look";if(onPic&&!framed()&&!hue)return; // 자르기에서는 흰 틀 바깥이 모두 배경이다
   if(geo)aim={id:e.pointerId,x:e.clientX,sx:e.clientX,sy:e.clientY,r:A.roll};
-  hold={x:e.clientX,y:e.clientY,kind:geo?"part":onPic?"color":"full",lim:onPic&&hue?5:10};arm(aim?200:150)});
+  hold={x:e.clientX,y:e.clientY,kind:tab==="crop"?"result":geo?"part":onPic?"color":"full",lim:onPic&&hue?5:10};arm(aim?200:150)});
 // 원본 색을 보다가 손가락을 밀거나 두 손가락을 대면, 그 동작이 바로 이어지게 비켜 준다
 $("main").addEventListener("pointerdown",e=>{if(comparing==="color"&&!e.isPrimary)cmp(false)},true);
 $("main").addEventListener("pointermove",e=>{if(comparing==="color"&&hold&&e.isPrimary&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>12)cmp(false);if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>hold.lim)clearTimeout(hold.t)},true);
