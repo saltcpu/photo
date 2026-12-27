@@ -31,6 +31,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-l
 #stage.low #msg{top:54px;bottom:auto}
 
 #ctl{--side:clamp(14px,7vw,30px);--soft:#b8b8b8;--up:#484848;background:#2b2b2b;margin:0 calc(-1*env(safe-area-inset-right)) 0 calc(-1*env(safe-area-inset-left));padding:6px 0 max(20px,calc(env(safe-area-inset-bottom) - 6px))}
+#ctl.fold #panel,#ctl.fold .row{display:none}
 #dial{position:relative;height:64px;width:100%;max-width:640px;touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none}
 #dial canvas{display:block;width:100%;height:100%}
 #dial button{position:absolute;left:50%;top:0;transform:translateX(-50%);min-height:32px;padding:2px 14px;background:none;font-weight:400;font-variant-numeric:tabular-nums}
