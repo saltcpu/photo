@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>사진 보정</title>
-<meta name="claude:search" content="휴대폰 사진을 가져와 수평과 수직을 맞추고 밝기와 색을 보정해 저장하는 사진 편집 앱. 가져온 사진을 한눈에 보고, 검고 단순한 편집 화면 아래쪽에서 프리셋, 맞추기, 자르기, 제거, 보정을 고른다.">
+<meta name="claude:search" content="휴대폰 사진을 가져와 수평과 수직을 맞추고 밝기와 색을 보정해 저장하는 사진 편집 앱. 가져온 사진을 한눈에 보고, 검고 단순한 편집 화면 아래쪽에서 보정, 맞추기, 자르기, 제거, 프리셋을 고른다.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#000000">
@@ -12,7 +12,7 @@
 <!-- 바깥과의 통신을 모두 막는다: 사진이 이 기기를 떠날 길이 없다 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <!-- 아이콘: Lucide (lucide.dev), 사용 허락 조건은 licenses.txt -->
@@ -30,7 +30,7 @@
     <div class="row" data-t="crop"><div id="ratio" style="display:contents"></div><button id="rot">돌리기</button></div>
     <div class="row" data-t="adj"><button id="auto">자동</button><button data-o="light">밝기</button><button data-o="color">색상</button><button data-o="fx">효과</button><button data-o="grain">그레인</button></div>
     <div class="row" data-t="heal"><button id="spot" aria-pressed="true">잡티 제거</button><button id="obj" aria-pressed="false">물건 지우기</button><button id="unheal">모두 되살리기</button></div>
-    <div id="tabs" role="tablist"><button role="tab" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12z"/></svg>프리셋</button><button role="tab" data-go="fix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M3 12h18"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg>맞추기</button><button role="tab" data-go="crop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>자르기</button><button role="tab" data-go="heal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.09 8.828 8.828"/></svg>제거</button><button role="tab" data-go="adj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg>보정</button></div>
+    <div id="tabs" role="tablist"><button role="tab" data-go="adj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg>보정</button><button role="tab" data-go="fix"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M3 12h18"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg>맞추기</button><button role="tab" data-go="crop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>자르기</button><button role="tab" data-go="heal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.09 8.828 8.828"/></svg>제거</button><button role="tab" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12z"/></svg>프리셋</button></div>
   </div>
   <input type="file" id="file" accept="image/*" multiple hidden><input type="file" id="sd" multiple hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden>
 </div>
@@ -54,11 +54,11 @@
   <div class="stack"><button class="k" id="bgo"></button><button id="bno"></button></div></dialog>
 <dialog id="done"><h2>사진을 길게 눌러 저장하세요</h2><p style="margin-top:8px">아래 사진을 꾹 누르고 ‘사진 앱에 저장’을 고르세요.</p><img id="result" alt="보정한 사진">
   <div class="stack"><button class="k" id="keep">파일로 내려받기</button><button id="close">닫기</button></div></dialog>
-<script src="js/render.js?v=12"></script>
-<script src="js/align.js?v=12"></script>
-<script src="js/store.js?v=12"></script>
-<script src="js/export.js?v=12"></script>
-<script src="js/heal.js?v=12"></script>
-<script src="js/ui.js?v=12"></script>
+<script src="js/render.js?v=13"></script>
+<script src="js/align.js?v=13"></script>
+<script src="js/store.js?v=13"></script>
+<script src="js/export.js?v=13"></script>
+<script src="js/heal.js?v=13"></script>
+<script src="js/ui.js?v=13"></script>
 </body>
 </html>

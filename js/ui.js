@@ -298,7 +298,7 @@ for(const[k]of COL)wire(k,v=>{C[k]=v;look=colored(C)?"":"원본";paint()});
 const setLook=i=>{mark();C=LOOKS[i][1]?{...zeroC(),...LOOKS[i][1]}:autoColor();look=LOOKS[i][0];paint()};
 document.querySelectorAll("#looks button").forEach((b,i)=>b.onclick=()=>setLook(look===LOOKS[i][0]?0:i));
 $("auto").onclick=()=>setLook(look==="자동"?0:1);
-document.querySelectorAll("#ratio button").forEach((b,i)=>b.onclick=()=>{const v=RATIO[i][1];mark();view=null;crop=v<0?{...frameBox(matrix(A))}:null;ratio=v;paint();if(v<0)say("흰 테두리를 끌어 자르세요. 두 손가락으로 벌리면 사진만 커집니다.")});
+document.querySelectorAll("#ratio button").forEach((b,i)=>b.onclick=()=>{const v=RATIO[i][1];mark();view=null;crop=v<0?{...frameBox(matrix(A))}:null;ratio=v;paint();if(v<0)say("흰 테두리를 끌어 자르고, 안쪽을 끌어 옮기세요. 두 손가락으로 벌리면 사진만 커집니다.")});
 document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{go(b.dataset.go);if(b.dataset.go==="heal"&&!fixes.length)say(HINT[tool])});
 document.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{const o=opened===b.dataset.o?"":b.dataset.o;if(tab==="adj")group=o;openPanel(o)});
 let longed=false,lp; // 되돌리기(또는 뒤로가기) 단추를 길게 누르면 재설정 단추가 나온다
@@ -333,10 +333,10 @@ let pull=null,turning=false;
 function grab(p){
   const f=onScreen(),near=(v,a)=>Math.abs(v-a)<30,mid=(v,a,l)=>v>a-20&&v<a+l+20;
   const cl=Math.min(Math.abs(p[0]-f.x),Math.abs(p[0]-f.x-f.w)),ct=Math.min(Math.abs(p[1]-f.y),Math.abs(p[1]-f.y-f.h));
-  let i=cl<30&&mid(p[1],f.y,f.h)?(Math.abs(p[0]-f.x)<Math.abs(p[0]-f.x-f.w)?-1:1):0,j=ct<30&&mid(p[0],f.x,f.w)?(Math.abs(p[1]-f.y)<Math.abs(p[1]-f.y-f.h)?-1:1):0;
-  const inn=p[0]>f.x&&p[0]<f.x+f.w&&p[1]>f.y&&p[1]<f.y+f.h;
+  const inn=p[0]>f.x&&p[0]<f.x+f.w&&p[1]>f.y&&p[1]<f.y+f.h,ex=inn?Math.min(30,f.w/4):30,ey=inn?Math.min(30,f.h/4):30; // 틀이 작아도 가운데를 잡아 옮길 수 있게
+  let i=cl<ex&&mid(p[1],f.y,f.h)?(Math.abs(p[0]-f.x)<Math.abs(p[0]-f.x-f.w)?-1:1):0,j=ct<ey&&mid(p[0],f.x,f.w)?(Math.abs(p[1]-f.y)<Math.abs(p[1]-f.y-f.h)?-1:1):0;
   if(ratio>0&&(!i||!j))i=j=0;
-  return i||j||inn?{p,i,j,r:{...frame.crop},b:{...frame.box},back:{crop,ratio,view}}:null;
+  return i||j||inn?{p,i,j,r:{...frame.crop},b:{...frame.box},back:{crop,ratio,view},pan:!!view&&Math.max(frame.box.w-frame.crop.w,frame.box.h-frame.crop.h)<.12*Math.max(frame.box.w,frame.box.h)}:null;
 }
 function slide(r,m){ // 사진 밖으로 나간 틀을 가장자리를 따라 안으로 밀어 넣는다
   const q=quad(m),E=q.map((a,n)=>{const b=q[(n+1)%4],u=b[1]-a[1],v=a[0]-b[0],l=Math.hypot(u,v);return[u/l,v/l,(u*a[0]+v*a[1])/l-(Math.abs(u)*r.w+Math.abs(v)*r.h)/2/l]});
@@ -350,9 +350,12 @@ function cropZoom(s,P,u,v,b,f,m){ // 화면의 틀은 그대로 두고, 사진�
 const settle=()=>{if(view&&frame&&view.w>wide(matrix(A)).w*1.01)view=null}; // 전체보다 작게 줄였으면 전체 보기로
 function drawPull(p){
   const{m,cw,ch}=frame,{i,j,r,b:box}=pull;if(i||j)p=[Math.max(0,Math.min(cw,p[0])),Math.max(0,Math.min(ch,p[1]))];const dx=(p[0]-pull.p[0])/cw*box.w,dy=(p[1]-pull.p[1])/ch*box.h,MIN=.06;
-  if(!pull.moved){if(Math.hypot(p[0]-pull.p[0],p[1]-pull.p[1])<4)return;mark();pull.moved=true;if(!ratio)ratio=-1}
+  if(!pull.moved){if(Math.hypot(p[0]-pull.p[0],p[1]-pull.p[1])<4)return;if(!i&&!j){const s=pull.pan?-1:1,t=slide({...r,x:r.x+dx*s,y:r.y+dy*s},m);if(Math.hypot(t.x-r.x,t.y-r.y)<.002)return}mark();pull.moved=true;if(!ratio)ratio=-1}
   let f;
-  if(!i&&!j){f=slide({...r,x:r.x-dx,y:r.y-dy},m);view={...box,x:box.x+f.x-r.x,y:box.y+f.y-r.y};crop=f;return paint()} // 틀 안쪽을 끌면 사진이 손가락을 따라온다
+  if(pull.pan&&!i&&!j){f=slide({...r,x:r.x-dx,y:r.y-dy},m);view={...box,x:box.x+f.x-r.x,y:box.y+f.y-r.y};crop=f;return paint()} // 확대해서 틀이 화면을 꽉 채웠으면 틀이 갈 곳이 없으니 사진을 옮긴다
+  if(!i&&!j){f=slide({...r,x:r.x+dx,y:r.y+dy},m);crop=f; // 틀 안쪽을 끌면 틀이 손가락을 따라온다. 확대해 보는 중에 화면 끝에 닿으면 사진도 따라 움직인다
+    if(view){const over=(a,l,b,n)=>Math.min(0,a-b)+Math.max(0,a+l-b-n);view={...box,x:box.x+over(f.x,f.w,box.x,box.w),y:box.y+over(f.y,f.h,box.y,box.h)};return paint()}
+    frame.crop=f;return overlay()}
   if(ratio>0){const k=Math.max(MIN/Math.min(r.w,r.h),1+(Math.abs(i*dx/r.w)>Math.abs(j*dy/r.h)?i*dx/r.w:j*dy/r.h));
     f=reach(t=>{const s=1+(k-1)*t,w=r.w*s,h=r.h*s;return{x:i<0?r.x+r.w-w:r.x,y:j<0?r.y+r.h-h:r.y,w,h}},m)}
   else{const w=i?Math.max(MIN,r.w+i*dx):r.w,h=j?Math.max(MIN,r.h+j*dy):r.h;
