@@ -80,6 +80,20 @@ function writeExif(seg,withGps){
 function lens(seg,w,h){try{const d=new DataView(seg.buffer),le=d.getUint16(10)===0x4949,find=(o,t)=>{const p=10+o;for(let k=0,c=d.getUint16(p,le);k<c;k++)if(d.getUint16(p+2+k*12,le)===t)return p+2+k*12;return 0};
   const e=find(d.getUint32(14,le),0x8769),q=e&&find(d.getUint32(e+8,le),0xa405),f=q?d.getUint16(q+8,le):0;return f>=10&&f<=600?f/43.27*Math.hypot(1,Math.min(w,h)/Math.max(w,h)):0}catch(x){return 0}}
 
+// 화면에 보여 줄 촬영 정보. d의 at 자리에서 시작하는 TIFF 묶음을 읽는다
+function shotInfo(d,at){
+  const o={},le=d.getUint16(at)===0x4949;if(!le&&d.getUint16(at)!==0x4d4d)return o;
+  const ifd=(p,f)=>{p+=at;for(let k=0,c=d.getUint16(p,le);k<c&&p+14+k*12<=d.byteLength;k++){const q=p+2+k*12,type=d.getUint16(q+2,le),n=d.getUint32(q+4,le),len=(UNIT[type]||0)*n,v=len>4?at+d.getUint32(q+8,le):q+8;if(!len||v+len>d.byteLength)continue;
+    try{f(d.getUint16(q,le),{int:()=>type===3?d.getUint16(v,le):d.getUint32(v,le),text:()=>new TextDecoder().decode(new Uint8Array(d.buffer,d.byteOffset+v,Math.min(len,200))).split("\0")[0].trim(),
+      real:()=>type===10?d.getInt32(v,le)/d.getInt32(v+4,le):type===5?d.getUint32(v,le)/d.getUint32(v+4,le):NaN})}catch(e){}}};
+  let sub=0;ifd(d.getUint32(at+4,le),(t,x)=>{if(t===0x10f)o.make=x.text();if(t===0x110)o.model=x.text();if(t===0x132)o.saved=x.text();if(t===0x8769)sub=x.int();if(t===0x8825)o.gps=true});
+  if(sub)ifd(sub,(t,x)=>{if(t===0x829a)o.time=x.real();if(t===0x829d)o.f=x.real();if(t===0x8827)o.iso=x.int();if(t===0x9003)o.date=x.text();if(t===0x9204)o.bias=x.real();if(t===0x920a)o.mm=x.real();if(t===0xa405)o.mm35=x.int();if(t===0xa434)o.lens=x.text()});
+  return o;
+}
+function kindOf(a,name){ // 이름이 아니라 파일 내용으로 형식을 알아낸다
+  const ext=(name.split(".").pop()||"").toUpperCase(),s=(i,n)=>String.fromCharCode(...a.subarray(i,i+n));
+  if(RAW.test(name))return`RAW (${ext})`;if(a[0]===0xff&&a[1]===0xd8)return"JPG";if(s(1,3)==="PNG")return"PNG";if(s(4,4)==="ftyp")return/avif|avis/.test(s(8,4))?"AVIF":"HEIC";if(s(8,4)==="WEBP")return"WEBP";if(s(0,3)==="GIF")return"GIF";return name.includes(".")?ext:"알 수 없음"}
+
 /* ---------- 카메라 원본(RAW) 안에 든 JPG 꺼내기 ---------- */
 const RAW=/\.(cr2|cr3|crw|nef|nrw|arw|srf|sr2|dng|raf|rw2|orf|pef|srw|3fr|iiq|rwl|erf|mos)$/i, PHOTO=/\.(jpe?g|png|webp|hei[cf]|hif|gif|bmp|tiff?|avif)$/i;
 function jpegAt(a,i){ // i에서 시작하는 JPG의 크기와 끝 위치
