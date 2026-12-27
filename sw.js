@@ -1,6 +1,6 @@
 // 앱 파일만 다룬다. 다른 사이트로는 아무것도 보내거나 받지 않는다
-const C="photo-26";
-self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(["./","style.css?v=26",...["render","align","store","export","heal","ui"].map(n=>`js/${n}.js?v=26`),"manifest.json","licenses.txt","icon-180.png","icon-512.png","cat.png"])))});
+const C="photo-27";
+self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(["./","style.css?v=27",...["render","align","store","export","heal","ui"].map(n=>`js/${n}.js?v=27`),"manifest.json","licenses.txt","icon-180.png","icon-512.png","cat.png"])))});
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith("photo-")&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{const r=e.request;
   if(r.method!=="GET"||new URL(r.url).origin!==location.origin)return;

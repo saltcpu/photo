@@ -196,7 +196,7 @@ let favOnly=false,reel=[]; // favOnly: 즐겨찾기만 보는 중. reel: 목록�
 const shown=()=>favOnly?files.filter(i=>i.fav):files;
 const reelNow=()=>{const r=reel.filter(i=>files.includes(i));return r.includes(now)?r:files};
 function status(){
-  const L=shown();document.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-checked",!!b.dataset.f===favOnly));$("filtb").firstChild.textContent=favOnly?"즐겨찾기":"모든 사진";$("fav").setAttribute("aria-pressed",!!now?.fav);$("nofav").hidden=!files.length||!!L.length;
+  const L=shown();document.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-checked",!!b.dataset.f===favOnly));$("filtb").firstChild.textContent=favOnly?"즐겨찾기":"모든 사진";$("fav").setAttribute("aria-pressed",!!now?.fav);$("nofav").hidden=!files.length||!!L.length;zoomBtns();
   $("gs").textContent=picking&&chosen.size?`${chosen.size}장 선택됨`:todo.length?`${L.length}장 · ${todo.length}장 준비 중`:`${L.length}장`;
   $("sel").textContent=picking?"취소":"선택";$("sel").disabled=!L.length;$("gal").classList.toggle("pickm",picking);
   $("gadd").hidden=picking||!files.length;$("gdel").hidden=!picking;$("del").disabled=$("autoall").disabled=$("saveall").disabled=!chosen.size;$("saveall").textContent=chosen.size?`${chosen.size}장 사진 앱에 저장`:"사진 앱에 저장";$("all").textContent=chosen.size&&chosen.size===L.length?"모두 해제":"모두 선택";
@@ -222,6 +222,20 @@ grid.onpointermove=e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)
     Object.assign(sweep,{on:true,had:new Set(chosen),add:!chosen.has(sweep.i),from:shown().indexOf(sweep.i)});sweep.to=sweep.from;swept=true;grid.setPointerCapture(e.pointerId);sweepRun()}
   sweepTo()};
 grid.onpointerup=grid.onpointercancel=()=>{unpress();sweep=null;if(swept)setTimeout(()=>swept=false,60)};
+/* 목록의 사진 크기: 두 손가락으로 벌리거나 오므리고, 아래쪽 돋보기로 한 단계씩 바꾼다. 모든 사진과 즐겨찾기가 같은 크기를 쓴다 */
+const SIZES=[.5,.72,1,1.45,2.2];let gz=1,gpin=null;try{gz=+localStorage.getItem("photo-size")||1}catch(e){}
+const zoomBtns=()=>{const no=!shown().length;$("gout").disabled=no||gz<=SIZES[0]+.01;$("gin").disabled=no||gz>=SIZES.at(-1)-.01};
+function sizeTo(v){gz=Math.max(SIZES[0],Math.min(SIZES.at(-1),v||1));grid.style.setProperty("--z",gz);zoomBtns()}
+const keepSize=()=>{try{localStorage.setItem("photo-size",gz.toFixed(3))}catch(e){}};
+function anchor(x,y){let a=null,m=1/0;for(const i of shown()){const r=i.el?.getBoundingClientRect();if(!r?.height)continue;const d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));if(d<m){m=d;a={el:i.el,v:Math.max(0,Math.min(1,(y-r.top)/r.height))};if(!d)break}}return a} // 그 자리에 있던 사진
+const stay=(a,y)=>{if(!a)return;const r=a.el.getBoundingClientRect();grid.scrollTop+=r.top+a.v*r.height-y}; // 크기가 바뀌어도 보던 사진이 제자리에 있게
+function sizeStep(d){const r=grid.getBoundingClientRect(),y=r.top+r.height/2,a=grid.scrollTop<2?null:anchor(r.left+r.width/2,y),v=d>0?SIZES.find(s=>s>gz+.01):SIZES.findLast(s=>s<gz-.01);if(!v)return;sizeTo(v);stay(a,y);keepSize()}
+$("gout").onclick=()=>sizeStep(-1);$("gin").onclick=()=>sizeStep(1);sizeTo(gz);
+const two=e=>{const[a,b]=e.touches;return{d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2}};
+grid.addEventListener("touchstart",e=>{if(e.touches.length!==2)return;unpress();sweep=null;swept=true;const t=two(e);gpin={d:t.d,z:gz,a:anchor(t.x,t.y)}},{passive:true});
+grid.addEventListener("touchmove",e=>{if(!gpin||e.touches.length<2)return;if(e.cancelable)e.preventDefault();const t=two(e),first=!gpin.to;gpin.to=t;
+  if(first)requestAnimationFrame(()=>{const p=gpin;if(!p?.to)return;sizeTo(p.z*p.to.d/p.d);stay(p.a,p.to.y);p.to=null})},{passive:false});
+for(const t of["touchend","touchcancel"])grid.addEventListener(t,e=>{if(gpin&&e.touches.length<2){if(gpin.to)sizeTo(gpin.z*gpin.to.d/gpin.d);gpin=null;keepSize()}if(!e.touches.length&&swept)setTimeout(()=>swept=false,60)},{passive:true});
 grid.addEventListener("touchmove",e=>{if(sweep?.on&&e.cancelable)e.preventDefault()},{passive:false});grid.ondragstart=e=>e.preventDefault();
 const kinds=l=>[...new Set(l.map(f=>f.name.includes(".")?f.name.split(".").pop().toUpperCase():"이름만 있는 파일"))].slice(0,4).join(", ");
 async function openAll(input){
