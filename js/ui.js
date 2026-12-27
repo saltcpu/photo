@@ -185,13 +185,12 @@ let ready=false,picking=false,chosen=new Set(),busy=false,todo=[],opening=null,l
 function tile(i){
   if(!i.el){i.el=document.createElement("button");i.el.className="ph";i.el.item=i;i.el.onclick=()=>{
     if(swept)return void(swept=false);if(picking){chosen.has(i)?chosen.delete(i):chosen.add(i);tile(i);status()}else if(!opening)load(i)}}
-  const e=i.el;e.style.setProperty("--r",Math.min(5,Math.max(.3,i.ar||1.5)));e.setAttribute("aria-label",i.name+(touched(i.edit)?", 보정함":""));
+  const e=i.el;e.style.setProperty("--r",Math.min(5,Math.max(.3,i.ar||1.5)));e.setAttribute("aria-label",i.name);
   if(picking)e.setAttribute("aria-pressed",chosen.has(i));else e.removeAttribute("aria-pressed");
   if(i.shown!==i.thumb){if(i.url)URL.revokeObjectURL(i.url);i.url=URL.createObjectURL(i.thumb);i.shown=i.thumb}
   if(!i.url){e.textContent=i.name;return}
   if(!i.img){i.img=new Image();i.img.alt="";i.img.decoding="async";e.replaceChildren(i.img,document.createElement("u"))}
   if(i.img.src!==i.url)i.img.src=i.url;
-  const m=e.querySelector("em");if(touched(i.edit)){if(!m){const n=document.createElement("em");n.textContent="보정함";e.append(n)}}else m?.remove();
 }
 function status(){
   $("gs").textContent=picking?(chosen.size?`${chosen.size}장 선택했습니다`:"누르거나 옆으로 끌어 선택하세요"):todo.length?`${files.length}장 · ${todo.length}장 준비 중`:`${files.length}장`;
@@ -255,17 +254,17 @@ async function remove(l){
   if(l.includes(now)){release();guides=[];A=zeroA();C=zeroC();ratio=0;look="원본";mode="";turns=0;crop=null;past=[];mini=null;fixes=[]}
   setPicking(false);list();say(`${l.length}장을 삭제했습니다.`);
 }
-async function load(item,to="adj"){
+async function load(item,to="adj",quiet){
   if(opening)return;
   let free;opening=new Promise(r=>free=r);
-  let o;say("사진을 여는 중입니다…",true);await rest();
+  let o;const tell=()=>say("사진을 여는 중입니다…",true),slow=quiet&&setTimeout(tell,900);if(!quiet)tell();await rest();
   try{await keepEdits();
     try{o=await bring(item)}catch(e){if(e.lost)throw e;release();await later(500);o=await bring(item,.5)}} // 메모리가 모자라거나 연결이 끊겼으면 비우고 한 번 더
   catch(e){release();if($("gal").hidden)setGal(true);
     if(e.lost)return say("이 앱에 보관한 원본을 찾지 못했습니다. 사진첩에서 다시 가져와 주세요.",true);
     if(item.saved&&!RAW.test(item.name))return say(`사진을 불러오지 못했습니다. 사진과 보정은 그대로 있으니, 앱을 완전히 닫았다가 다시 열어 주세요. (${e.name||""} ${String(e.message||"").slice(0,60)})`,true);
     return say(e.unread?"파일을 읽지 못했습니다. 카드 연결을 확인하고 다시 골라 주세요.":RAW.test(item.name)?"이 RAW 파일은 열 수 없습니다. 같은 사진의 JPG를 골라 주세요.":"이 사진은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.")}
-  finally{opening=null;free()}
+  finally{clearTimeout(slow);opening=null;free()}
   $("gal").hidden=true;$("ed").inert=false;tab=to;$("dial").hidden=to!=="fix"&&to!=="crop";
   status();render();say(o.info);go(to);return true;
 }
@@ -429,8 +428,12 @@ const swipes=()=>zoom.k===1&&!drawing&&(tab==="look"||tab==="adj"), neighbor=dx=
 function unswipe(){const v=$("view"),t=v.style.transform;if(!t)return;v.style.transform="";if(!calm.matches)v.animate([{transform:t},{transform:"none"}],160)}
 async function flip(dx){
   const i=neighbor(dx),v=$("view");if(!i){unswipe();return say(dx<0?"마지막 사진입니다.":"첫 번째 사진입니다.")}
-  v.style.opacity=.3;const ok=await load(i,tab);v.style.opacity=v.style.transform="";
-  if(ok){if(!calm.matches)v.animate([{transform:`translateX(${dx<0?70:-70}px)`,opacity:.3},{transform:"none",opacity:1}],200);if($("msg").hidden)say(`${files.indexOf(now)+1} / ${files.length}`)}
+  // 밀자마자 다음 사진의 작은 그림이 따라 들어오고, 그동안 진짜 사진을 연다
+  const st=$("stage"),far=(dx<0?1:-1)*(st.clientWidth+20),from=v.style.transform||"none",g=new Image(),a=i.ar||1.5,h=Math.min(st.clientWidth/a,(st.clientHeight-8)*(a<1?.9:1)),t={duration:calm.matches?0:150,easing:"ease-out",fill:"forwards"};
+  g.id="next";g.alt="";g.src=i.url||"";g.style.width=h*a+"px";g.style.height=h+"px";if(i.url)st.append(g);
+  const away=v.animate([{transform:from},{transform:`translateX(${-far}px)`}],t),come=g.animate([{transform:`translate(-50%,-50%) translateX(${far+(parseFloat(from.slice(11))||0)}px)`},{transform:"translate(-50%,-50%)"}],t);
+  let ok;try{ok=await load(i,tab,true);if(ok&&i.url)await come.finished.catch(()=>{})}finally{away.cancel();v.style.transform="";g.remove()}
+  if(ok){if($("msg").hidden)say(`${files.indexOf(now)+1} / ${files.length}`)}
 }
 /* 누르고 있으면 원본 보기. 보정·프리셋의 사진 위에서는 색만, 자르기에서는 고른 부분만, 그 밖의 배경에서는 전체. 맞추기·자르기에서는 옆으로 움직이면 눈금처럼 각도가 바뀐다 */
 let hold=null,aim=null;const arm=ms=>{clearTimeout(hold.t);hold.t=setTimeout(()=>{if(fingers.size<2&&!opening)cmp(hold.kind)},ms)};
@@ -445,8 +448,10 @@ $("main").addEventListener("pointerdown",e=>{
   clearTimeout(hold?.t);if(e.button||!e.isPrimary||!usable()||pull||e.target.closest("button,#dial"))return;
   const onPic=e.target===over,geo=tab==="fix"||tab==="crop",hue=tab==="adj"||tab==="look";if(onPic&&!framed()&&!hue)return; // 자르기에서는 흰 틀 바깥이 모두 배경이다
   if(geo)aim={id:e.pointerId,x:e.clientX,sx:e.clientX,sy:e.clientY,r:A.roll};
-  hold={x:e.clientX,y:e.clientY,kind:geo?"part":onPic?"color":"full",lim:onPic&&hue?5:10};arm(aim?200:onPic?250:150)});
-$("main").addEventListener("pointermove",e=>{if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>hold.lim)clearTimeout(hold.t)},true);
+  hold={x:e.clientX,y:e.clientY,kind:geo?"part":onPic?"color":"full",lim:onPic&&hue?5:10};arm(aim?200:150)});
+// 원본 색을 보다가 손가락을 밀거나 두 손가락을 대면, 그 동작이 바로 이어지게 비켜 준다
+$("main").addEventListener("pointerdown",e=>{if(comparing==="color"&&!e.isPrimary)cmp(false)},true);
+$("main").addEventListener("pointermove",e=>{if(comparing==="color"&&hold&&e.isPrimary&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>12)cmp(false);if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>hold.lim)clearTimeout(hold.t)},true);
 for(const t of["pointerup","pointercancel"])addEventListener(t,()=>clearTimeout(hold?.t),true);
 $("main").addEventListener("contextmenu",e=>e.preventDefault());
 const fitAll=()=>{view=null;zoom={k:1,x:0,y:0};paint()};$("fit").onclick=fitAll;
@@ -462,7 +467,7 @@ function fold(v){if(folded===v)return;folded=v;$("ctl").classList.toggle("fold",
   if(v&&!told){told=true;say("위로 쓸어올리면 다시 나타납니다.")}}
 $("ed").addEventListener("touchstart",e=>{const t=e.touches[0];slid=e.touches.length===1&&tab==="adj"&&zoom.k===1&&usable()?{x:t.clientX,y:t.clientY,n:past.length}:null},{passive:true});
 $("ed").addEventListener("touchmove",e=>{if(!slid)return;if(slid.on){if(e.cancelable)e.preventDefault();return}
-  const t=e.touches[0],dx=Math.abs(t.clientX-slid.x),dy=t.clientY-slid.y,h=Math.abs(dy);if(comparing||dx>12&&dx>h){slid=null;return}
+  const t=e.touches[0],dx=Math.abs(t.clientX-slid.x),dy=t.clientY-slid.y,h=Math.abs(dy);if(comparing==="color")return;if(comparing||dx>12&&dx>h){slid=null;return}
   if(h<28||h<1.7*dx)return;slid.on=true;if(e.cancelable)e.preventDefault();
   while(past.length>slid.n)undo();held=false; // 막대를 스쳐 바뀐 값은 되돌린다
   fold(dy>0)},{passive:false});

@@ -154,18 +154,20 @@ const small=c=>{const k=Math.min(1,480/Math.max(c.width||c.naturalWidth,c.height
   const x=n.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,n.width,n.height);x.imageSmoothingQuality="high";x.drawImage(c,0,0,n.width,n.height);return n};
 async function setThumb(i,c){const ar=c.width/c.height,b=await new Promise(r=>c.toBlob(r,"image/jpeg",.82));c.width=c.height=1;if(b){i.thumb=b;i.ar=ar;tile(i)}}
 function renderPlain(){plain=true;render();plain=false} // 자르기 화면이어도 완성된 모습으로 그린다
+let clean=""; // 마지막으로 읽거나 보관한 보정값. 그대로면 다시 보관하지 않는다
+const stamp=()=>JSON.stringify([A,C,ratio,look,mode,turns,guides,base,crop,F,fixes.map(f=>[f.t,f.x,f.y,f.w,f.h,f.W,f.H])]);
 function keepEdits(){ // 지금 고치던 내용과 보정된 작은 그림을 남긴다. 보관했으면 true, 못 했으면 false
   if(!now||!src)return Promise.resolve();
-  const i=now;compare(false);renderPlain();i.edit=snap();const left=torn;
+  const i=now;compare(false);const key=stamp();if(i.saved&&key===clean)return Promise.resolve(true);renderPlain();i.edit=snap();const left=torn;
   const wait=[];i.edit.fixes=fixes.map(({t,x,y,w,h,W,H,ready})=>{const o={t,x,y,w,h,W,H};wait.push(ready.then(async b=>{o.blob=b;try{o.data=await b.arrayBuffer()}catch(e){}}));return o}).concat(left);
-  return setThumb(i,small($("pic"))).then(()=>Promise.all(wait)).then(()=>{if(i.saved&&!i.gone&&files.includes(i))return store("readwrite",a=>{a.put(infoOf(i))}).then(()=>true)}).catch(()=>false);
+  return setThumb(i,small($("pic"))).then(()=>Promise.all(wait)).then(()=>{if(i.saved&&!i.gone&&files.includes(i))return store("readwrite",a=>{a.put(infoOf(i))}).then(()=>{if(now===i)clean=key;return true})}).catch(()=>false);
 }
 // 원본(file)에 쓰는 곳은 처음 넣는 add 한 곳뿐. add는 이미 있는 것을 덮어쓰지 못한다
 const drop=l=>store("readwrite",(a,f)=>{for(const i of l){a.delete(i.id);f.delete(i.id)}});
 function setPrev(q){const k=Math.min(1,PREVIEW*q/Math.max(src.width,src.height));prevMul=q;
   prev=shrink(Math.max(1,Math.round(src.width*k)),Math.max(1,Math.round(src.height*k)));cache=whole=null}
 let torn=[]; // 읽지 못한 지운 자리. 버리지 않고 그대로 간직한다
-function release(){free(src);if(now)for(const f of fixes)f.px=null;now=src=prev=cache=whole=mini=exif=null;segs=null;fixes=[];past=[];kept=null} // 다음 사진을 열기 전에 앞 사진의 메모리를 비운다
+function release(){clean="";free(src);if(now)for(const f of fixes)f.px=null;now=src=prev=cache=whole=mini=exif=null;segs=null;fixes=[];past=[];kept=null} // 다음 사진을 열기 전에 앞 사진의 메모리를 비운다
 function useSource(c){if(src!==c)free(src);src=c;zoom={k:1,x:0,y:0};view=null;daubs=[];setPrev(1);segs=null;guides=[];A=zeroA();mode="";mini=null}
 async function read(file){ // 사진 파일 → 그림, 돌릴 횟수, 촬영 정보
   let info="",got=null,im,spin=1,buf;try{buf=await file.arrayBuffer()}catch(e){throw Object.assign(Error("read"),{unread:true})}
@@ -191,6 +193,6 @@ async function bring(item,tight=1){ // 사진과 그 사진의 보정 값을 작
   to(e?.turns||0);
   useSource(c);fixes=done;torn=bad;if(bad.length)o.info=[o.info,`지운 자리 ${bad.length}곳은 불러오지 못했습니다. 그 자리는 다시 지워 주세요.`].filter(Boolean).join(" ");full=o.dim;now=item;exif=o.got;past=[];name=item.name.replace(/\.[^.]+$/,"")||"사진";
   ({A,C,ratio,look,mode,turns,guides,base,crop=null}=e?{...e,A:{...e.A},C:{...zeroC(),...e.C},guides:[...e.guides]}:{A:zeroA(),C:zeroC(),ratio:0,look:"원본",mode:"",turns:0,guides:[],base:null});
-  const f=o.got?lens(o.got,c.width,c.height):0;lensKnown=!!f;F=e&&KEYS.some(k=>e.A[k])?e.F||.85:f||PHONE; // 예전에 맞춰 둔 사진은 그때 값 그대로
+  const f=o.got?lens(o.got,c.width,c.height):0;lensKnown=!!f;F=e&&KEYS.some(k=>e.A[k])?e.F||.85:f||PHONE;clean=bad.length?"":stamp(); // 예전에 맞춰 둔 사진은 그때 값 그대로
   return o;
 }
