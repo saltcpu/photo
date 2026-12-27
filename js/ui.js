@@ -55,7 +55,7 @@ function render(){
   for(const[k]of GEO){$(k).value=A[k];$("v-"+k).textContent=(Math.round(A[k]*10)/10||0).toFixed(1)+"°"}
   dial();
   for(const[k]of COL){$(k).value=C[k];$("v-"+k).textContent=(C[k]>0&&!GROUP.grain.includes(k)?"+":"")+Math.round(C[k])}
-  for(const k in DEF){$(k).disabled=!C.grain;$(k).parentNode.classList.toggle("off",!C.grain)}
+  for(const k in DEF){$(k).disabled=!C.grain;$(k).parentNode.querySelectorAll(".by").forEach(b=>b.disabled=!C.grain);$(k).parentNode.classList.toggle("off",!C.grain)}
   const off=(q,f)=>document.querySelectorAll(q).forEach(f), bent=KEYS.some(k=>Math.abs(A[k])>.05), did=g=>GROUP[g].some(k=>!(k in DEF)&&C[k]);
   off("#looks button",(b,i)=>b.setAttribute("aria-pressed",LOOKS[i][0]===look));
   off("#ratio button",(b,i)=>b.setAttribute("aria-pressed",RATIO[i][1]===ratio));
@@ -197,6 +197,7 @@ function status(){
   $("sel").textContent=picking?"취소":"선택";$("sel").disabled=!files.length;$("gal").classList.toggle("pickm",picking);
   $("gadd").hidden=picking||!files.length;$("gdel").hidden=!picking;$("del").disabled=$("autoall").disabled=$("saveall").disabled=!chosen.size;$("saveall").textContent=chosen.size?`${chosen.size}장 사진 앱에 저장`:"사진 앱에 저장";$("all").textContent=chosen.size&&chosen.size===files.length?"모두 해제":"모두 선택";
   $("sel").hidden=$("gs").hidden=$("grid").hidden=!files.length;$("hello").hidden=!ready||!!files.length;
+  const first=!$("hello").hidden;$("gal").classList.toggle("first",first);document.querySelector("meta[name=theme-color]").content=first&&!$("gal").hidden?"#ffffff":"#000000"; // 사진이 없는 첫 화면만 흰색
 }
 function list(){files.forEach(tile);$("grid").replaceChildren(...files.map(i=>i.el),document.createElement("i"));status()}
 function setGal(v){if(v)folded=false;if(v&&$("gal").hidden)keepEdits();setPicking(false);$("gal").hidden=!v;$("ed").inert=v;if(v){list();say("")}else paint()}
@@ -294,18 +295,28 @@ $("sdgo").onclick=()=>{$("sd").click();$("sdhelp").close()};$("sdno").onclick=()
 addEventListener("visibilitychange",()=>{if(document.hidden&&$("gal").hidden)keepEdits()});
 
 /* ---------- 버튼 ---------- */
-const slider=(k,t,lim,st,min=-lim)=>`<div class="sl${min?"":" min"}"><label for="${k}">${t}</label><input type="range" id="${k}" min="${min}" max="${lim}" step="${st}" value="0"><button id="v-${k}" aria-label="${t} 처음 값으로">0</button></div>`;
+const STEP=5; // 보정 막대의 −, + 를 한 번 누를 때 바뀌는 양
+const slider=(k,t,lim,st,min=-lim,by=0)=>{const b=(d,c,n)=>by?`<button class="by" data-by="${d}" data-k="${k}" aria-label="${t} ${by} ${n}">${c}</button>`:"";return`<div class="sl${min?"":" min"}${by?" st":""}"><label for="${k}">${t}</label>${b(-by,"−","줄이기")}<input type="range" id="${k}" min="${min}" max="${lim}" step="${st}" value="0">${b(by,"+","늘리기")}<button id="v-${k}" aria-label="${t} 처음 값으로">0</button></div>`};
 const panel=(p,h)=>document.querySelector(`[data-p=${p}]`).innerHTML=h;
 panel("geo",GEO.map(g=>slider(g[0],g[1],g[2],.1)).join(""));
-for(const g in GROUP)panel(g,GROUP[g].map(k=>slider(k,COL.find(c=>c[0]===k)[1],100,1,g==="grain"?0:-100)).join(""));
+for(const g in GROUP)panel(g,GROUP[g].map(k=>slider(k,COL.find(c=>c[0]===k)[1],100,1,g==="grain"?0:-100,STEP)).join(""));
 $("looks").innerHTML=LOOKS.map(l=>`<button><canvas></canvas>${l[0]}</button>`).join("");
 $("ratio").innerHTML=RATIO.map(([t,r])=>{const k=18/Math.max(r,1),w=r*k,h=k; // 비율 모양 그대로 그린 그림
   return`<button><svg viewBox="0 0 24 24" aria-hidden="true">${r>0?`<rect x="${12-w/2}" y="${12-h/2}" width="${w}" height="${h}" rx="2"/>`:r?'<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>':'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>'}</svg>${t}</button>`}).join("");
 let slid=null; // 위아래로 쓸어내리는 중인 손가락
 let held=false; // 막대를 한 번 끄는 동안은 되돌리기 한 칸
-const wire=(k,f)=>{$(k).oninput=e=>{if(slid?.on)return paint();if(!held){mark();held=true}f(+e.target.value)};$(k).onchange=()=>{held=false;paint()};$("v-"+k).onclick=()=>{mark();f(DEF[k]||0)}};
+const wire=(k,f)=>{$(k).oninput=e=>{if(slid?.on||nudge?.k===k&&!nudge.moved)return paint();if(!held){mark();held=true}f(+e.target.value)};$(k).onchange=()=>{held=false;paint()};$("v-"+k).onclick=()=>{mark();f(DEF[k]||0)}};
 for(const[k]of GEO)wire(k,v=>{A[k]=v;mode="";paint()});
 for(const[k]of COL)wire(k,v=>{C[k]=v;look=colored(C)?"":"원본";paint()});
+/* 5씩 바꾸기: −, + 단추나 손잡이 양옆의 막대를 톡 누른다 */
+let nudge=null; // 막대의 손잡이가 아닌 곳을 누른 손가락. 끌기 시작하면 평소처럼 막대가 움직인다
+function stepBy(k,d){const e=$(k),v=Math.max(+e.min,Math.min(+e.max,C[k]+d));if(e.disabled||v===C[k]||!src)return;mark();C[k]=v;look=colored(C)?"":"원본";paint()}
+document.querySelectorAll(".by").forEach(b=>b.onclick=()=>stepBy(b.dataset.k,+b.dataset.by));
+for(const[k]of COL){const e=$(k);
+  e.addEventListener("pointerdown",p=>{const r=e.getBoundingClientRect(),x=r.left+12+(r.width-24)*(C[k]-e.min)/(e.max-e.min),d=p.clientX-x;nudge=Math.abs(d)>18?{k,x:p.clientX,d:d>0?STEP:-STEP,moved:false}:null});
+  e.addEventListener("pointermove",p=>{if(nudge&&Math.abs(p.clientX-nudge.x)>6)nudge.moved=true});
+  e.addEventListener("pointercancel",()=>nudge=null);
+  e.addEventListener("pointerup",()=>{const n=nudge;if(n?.k===k&&!n.moved&&!slid?.on)stepBy(k,n.d);setTimeout(()=>{if(nudge===n)nudge=null},60)})}
 const setLook=i=>{mark();C=LOOKS[i][1]?{...zeroC(),...LOOKS[i][1]}:autoColor();look=LOOKS[i][0];paint()};
 document.querySelectorAll("#looks button").forEach((b,i)=>b.onclick=()=>setLook(look===LOOKS[i][0]?0:i));
 $("auto").onclick=()=>setLook(look==="자동"?0:1);
