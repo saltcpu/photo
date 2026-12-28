@@ -67,7 +67,7 @@ function patch(D,w,h,bad,P,r,g){
 /* ---------- 물건 지우기: 칠한 곳을 사진 안의 비슷한 무늬 조각들로 채운다 ----------
    작은 그림에서 시작해 점점 키우며, 자리마다 가장 비슷한 조각을 찾고(찾기) 겹친 조각을 섞는(섞기) 일을 되풀이한다 */
 const FAR=35; // 먼 곳의 무늬일수록 덜 고르게 하는 정도
-const HINT={spot:"지울 점을 톡 누르세요. 두 손가락으로 벌리면 확대됩니다.",obj:"지울 물건을 그림자까지 넉넉히 칠하세요. 빙 둘러 그리면 안쪽까지 칠해집니다."};
+const HINT={spot:"지울 점을 톡 누르세요. 두 손가락으로 벌리면 확대되고, 꾹 누르면 원본이 보입니다.",obj:"지울 물건을 그림자까지 넉넉히 칠하세요. 빙 둘러 그리면 안쪽까지 칠해집니다. 꾹 누르면 원본이 보입니다."};
 function daub(l){
   const{m,box,cw,ch}=frame,to=p=>inv(m,box.x+p[0]/cw*box.w,box.y+p[1]/ch*box.h),a=to(l[0]),b=to([l[0][0]+1,l[0][1]]);
   let area=0;l.forEach((p,i)=>{const q=l[(i+1)%l.length];area+=p[0]*q[1]-q[0]*p[1]});let len=0;for(let i=1;i<l.length;i++)len+=Math.hypot(l[i][0]-l[i-1][0],l[i][1]-l[i-1][1]);

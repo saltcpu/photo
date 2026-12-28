@@ -470,8 +470,8 @@ async function flip(dx){
   let ok;try{ok=await load(i,tab,true);if(ok&&i.url)await come.finished.catch(()=>{})}finally{away.cancel();v.style.transform="";g.remove()}
   if(ok){if($("msg").hidden){const r=reelNow();say(`${r.indexOf(now)+1} / ${r.length}`)}}
 }
-/* 누르고 있으면 원본 보기. 보정·프리셋의 사진 위에서는 색만, 도형에서는 고른 부분의 원본, 종횡비에서는 잘린 뒤의 모습, 그 밖의 배경에서는 전체. 맞추기·자르기에서는 옆으로 움직이면 눈금처럼 각도가 바뀐다 */
-let hold=null,aim=null;const arm=ms=>{clearTimeout(hold.t);hold.t=setTimeout(()=>{if(fingers.size<2&&!opening)cmp(hold.kind)},ms)};
+/* 누르고 있으면 원본 보기. 보정·프리셋의 사진 위에서는 색만, 도형에서는 고른 부분의 원본, 종횡비에서는 잘린 뒤의 모습, 제거와 그 밖의 배경에서는 원본 사진 전체. 맞추기·자르기에서는 옆으로 움직이면 눈금처럼 각도가 바뀐다 */
+let hold=null,aim=null;const arm=ms=>{clearTimeout(hold.t);hold.t=setTimeout(()=>{if(fingers.size<2&&!opening&&!filling){if(stroke){stroke=null;overlay()}cmp(hold.kind)}},ms)};
 function endAim(back){const a=aim;aim=null;if(!a?.on)return;turning=false;if(back){past.pop();({A,mode}=a.old)}paint()}
 addEventListener("pointermove",e=>{if(!aim||e.pointerId!==aim.id)return;
   if(!aim.on){ // 멈춰 있으면 원본, 움직이면 각도. 원본을 보는 중에는 손떨림에 돌아가지 않게 더 크게 움직여야 한다
@@ -481,9 +481,9 @@ addEventListener("pointermove",e=>{if(!aim||e.pointerId!==aim.id)return;
 for(const t of["pointerup","pointercancel"])addEventListener(t,e=>{if(e.pointerId===aim?.id)endAim()},true);
 $("main").addEventListener("pointerdown",e=>{
   clearTimeout(hold?.t);if(e.button||!e.isPrimary||!usable()||pull||e.target.closest("button,#dial"))return;
-  const onPic=e.target===over,geo=tab==="fix"||tab==="crop",hue=tab==="adj"||tab==="look";if(onPic&&!framed()&&!hue)return; // 자르기에서는 흰 틀 바깥이 모두 배경이다
+  const onPic=e.target===over,geo=tab==="fix"||tab==="crop",hue=tab==="adj"||tab==="look",rub=onPic&&tab==="heal";if(onPic&&!framed()&&!hue&&!rub)return; // 자르기에서는 흰 틀 바깥이 모두 배경이다
   if(geo)aim={id:e.pointerId,x:e.clientX,sx:e.clientX,sy:e.clientY,r:A.roll};
-  hold={x:e.clientX,y:e.clientY,kind:tab==="crop"?"result":geo?"part":onPic?"color":"full",lim:onPic&&hue?5:10};arm(aim?200:150)});
+  hold={x:e.clientX,y:e.clientY,kind:tab==="crop"?"result":geo?"part":onPic&&hue?"color":"full",lim:onPic&&(hue||rub)?5:10};arm(rub?350:aim?200:150)}); // 제거에서는 톡 누르거나 칠하려는 것과 헷갈리지 않게 조금 더 기다린다
 // 원본 색을 보다가 손가락을 밀거나 두 손가락을 대면, 그 동작이 바로 이어지게 비켜 준다
 $("main").addEventListener("pointerdown",e=>{if(comparing==="color"&&!e.isPrimary)cmp(false)},true);
 $("main").addEventListener("pointermove",e=>{if(comparing==="color"&&hold&&e.isPrimary&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>12)cmp(false);if(hold&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>hold.lim)clearTimeout(hold.t)},true);

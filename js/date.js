@@ -45,13 +45,13 @@ function layStamp(D,W,y0,h,s){ // 띠(D)의 y0~y0+h 줄에 각인을 얹는다
   for(let y=Math.max(y0,s.y);y<Math.min(y0+h,s.y+s.h);y++)for(let x=Math.max(0,s.x);x<Math.min(W,s.x+s.w);x++){const i=((y-s.y)*s.w+x-s.x)*4,a=s.data[i+3]/255;if(!a)continue;const o=((y-y0)*W+x)*4;for(let c=0;c<3;c++){const v=s.data[i+c];D[o+c]+=s.add?v*(1-D[o+c]/255)*a:(v-D[o+c])*a}}}
 
 /* 고르는 자리 */
-document.querySelector("[data-p=date]").innerHTML=`<div id="stamps">${STAMPS.map((t,i)=>`<button data-stamp="${i}"><canvas width="156" height="104"></canvas>${t}</button>`).join("")}</div><label id="whenl" for="when"><span>날짜</span><input type="datetime-local" id="when"></label>`;
+document.querySelector("[data-p=date]").innerHTML=`<div id="stamps">${STAMPS.map((t,i)=>`<button data-stamp="${i}" aria-label="${t}"><canvas width="186" height="124"></canvas></button>`).join("")}</div><label id="whenl" for="when"><span>날짜</span><input type="datetime-local" id="when"></label>`;
 function dateUI(){
   document.querySelectorAll("[data-stamp]").forEach((b,i)=>b.setAttribute("aria-pressed",i===C.date));
   $("when").value=stampAt();$("whenl").classList.toggle("off",!C.date);$("when").disabled=!C.date;
   if(opened!=="date")return;const at=stampAt()||nowAt();if(dateUI.at===at)return;dateUI.at=at;
   document.querySelectorAll("[data-stamp] canvas").forEach((c,i)=>{const x=c.getContext("2d"),W=c.width,H=c.height,g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#3a3f45");g.addColorStop(1,"#15171a");x.fillStyle=g;x.fillRect(0,0,W,H);
     if(!i){x.strokeStyle="#9b9b9b";x.lineWidth=3;x.beginPath();x.moveTo(W/2-14,H/2+14);x.lineTo(W/2+14,H/2-14);x.stroke();return}
-    const s=makeStamp(1200,900,i,at),k=Math.min((W-6)/s.w,(H-10)/s.h);putStamp(x,s,(W-s.w*k)/2,(H-s.h*k)/2,s.w*k,s.h*k)});lastStamp=null}
+    const s=makeStamp(1200,900,i,at),k=Math.min((W+8)/s.w,(H-10)/s.h);putStamp(x,s,(W-s.w*k)/2,(H-s.h*k)/2,s.w*k,s.h*k)});lastStamp=null}
 document.querySelectorAll("[data-stamp]").forEach((b,i)=>b.onclick=()=>{if(!src||i===C.date)return;mark();C.date=i;let t="";if(i&&!stampAt()){C.when=nowAt();t="사진에 찍은 날짜가 없어 오늘 날짜를 넣었습니다. 아래에서 바꿀 수 있습니다."}paint();if(t)say(t)});
 $("when").onchange=e=>{const v=e.target.value.slice(0,16);if(!src||v===stampAt())return;mark();C.when=v&&v!==shotAt?v:"";paint()};
