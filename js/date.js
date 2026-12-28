@@ -45,7 +45,7 @@ function layStamp(D,W,y0,h,s){ // 띠(D)의 y0~y0+h 줄에 각인을 얹는다
   for(let y=Math.max(y0,s.y);y<Math.min(y0+h,s.y+s.h);y++)for(let x=Math.max(0,s.x);x<Math.min(W,s.x+s.w);x++){const i=((y-s.y)*s.w+x-s.x)*4,a=s.data[i+3]/255;if(!a)continue;const o=((y-y0)*W+x)*4;for(let c=0;c<3;c++){const v=s.data[i+c];D[o+c]+=s.add?v*(1-D[o+c]/255)*a:(v-D[o+c])*a}}}
 
 /* 고르는 자리 */
-document.querySelector("[data-p=date]").innerHTML=`<div id="stamps">${STAMPS.map((t,i)=>`<button data-stamp="${i}" aria-label="${t}"><canvas width="186" height="124"></canvas></button>`).join("")}</div><label id="whenl" for="when"><span>날짜</span><input type="datetime-local" id="when"></label>`;
+document.querySelector("[data-p=date]").innerHTML=`<div id="stamps">${STAMPS.map((t,i)=>`<button data-stamp="${i}" aria-label="${t}"><canvas width="186" height="124"></canvas></button>`).join("")}</div><div id="whenl"><input type="datetime-local" id="when" aria-label="날짜"></div>`;
 function dateUI(){
   document.querySelectorAll("[data-stamp]").forEach((b,i)=>b.setAttribute("aria-pressed",i===C.date));
   $("when").value=stampAt();$("whenl").classList.toggle("off",!C.date);$("when").disabled=!C.date;
