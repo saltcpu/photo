@@ -53,14 +53,14 @@ function exportWorker(){ // 작업 공간에서 도는 부분
     if(d.job){job=d.job;F=job.F;T=tables(job.C);J=jpegWriter(job.W,job.H,95);return}
     if(d.tile){const{S,x,y,w,h}=d.tile,{W,H,box,m,map}=job,b={x:box.x+box.w*x/W,y:box.y+box.h*y/H,w:box.w*w/W,h:box.h*h/H};
       if(!strip||strip.length!==W*h*4)strip=new Uint8ClampedArray(W*h*4);
-      const a=new Uint8ClampedArray(w*h*4),o=new Uint8ClampedArray(w*h*4);warp(S,a,w,h,0,h,m,b);color(a,o,w,h,0,h,T,map,[x/W,y/H,w/W,h/H],b);
+      const a=new Uint8ClampedArray(w*h*4),o=new Uint8ClampedArray(w*h*4);warp(S,a,w,h,0,h,m,b,lensOf(job.C));color(a,o,w,h,0,h,T,map,[x/W,y/H,w/W,h/H],b);
       for(let j=0;j<h;j++)strip.set(o.subarray(j*w*4,(j+1)*w*4),(j*W+x)*4);return}
-    if(d.row){J.rows(strip,d.row);postMessage("ok")}
+    if(d.row){if(job.stamp)layStamp(strip,job.W,d.y,d.row,job.stamp);J.rows(strip,d.row);postMessage("ok")}
     if(d.end)postMessage(J.end())};
 }
 const WORK=()=>{ // 화면과 같은 계산 함수를 그대로 옮겨 쓴다
-  const use={matrix,fwd,inv,warp,lin,gam,smooth,tables,noise,grainAt,color,jpegWriter};
-  return`"use strict";const RAD=Math.PI/180;let F=1;${Object.entries(use).map(([k,f])=>`const ${k}=${f};`).join("\n")}(${exportWorker})()`};
+  const use={matrix,fwd,inv,warp,tap,curve5,layStamp,lin,gam,smooth,tables,noise,grainAt,color,jpegWriter};
+  return`"use strict";const RAD=Math.PI/180;let F=1;const FILM=${JSON.stringify(FILM)};const lensOf=${lensOf};${Object.entries(use).map(([k,f])=>`const ${k}=${f};`).join("\n")}(${exportWorker})()`};
 /* 원본의 한 부분을 읽는다. 사진 방향, 돌리기, 지운 자리까지 반영한 좌표를 쓴다 */
 const spins=(n,w,h)=>{let M=new DOMMatrix();for(let i=0;i<(n%4+4)%4;i++){M=new DOMMatrix([0,1,-1,0,h,0]).multiply(M);[w,h]=[h,w]}return{M,w,h}};
 async function openOriginal(item){
@@ -90,13 +90,13 @@ async function make(tell=say,item=now,small=false){
   const W=Math.max(1,Math.round(box.w*L)),H=Math.max(1,Math.round(box.h*L)),url=URL.createObjectURL(new Blob([WORK()],{type:"text/javascript"})),w=new Worker(url);
   let ok,no;w.onmessage=e=>ok(e.data);w.onerror=e=>no(full0(e.message));const reply=()=>new Promise((a,b)=>{ok=a;no=b});
   try{
-    w.postMessage({job:{W,H,F,C:{...C},m,box,map}});
-    const TW=512,TH=256;
+    w.postMessage({job:{W,H,F,C:{...C},m,box,map,stamp:stampPixels(W,H)}});
+    const TW=512,TH=256,Z=lensOf(C),pad=2+(Z?Math.ceil(L*(Z.soft+Z.ca*1.6)):0); // pad: 렌즈 느낌은 옆의 점까지 읽는다
     for(let y=0;y<H;y+=TH){const h=Math.min(TH,H-y);
       for(let x=0;x<W;x+=TW){const n=Math.min(TW,W-x),q=[[0,0],[1,0],[1,1],[0,1]].map(p=>inv(m,box.x+box.w*(x+n*p[0])/W,box.y+box.h*(y+h*p[1])/H)),X=q.map(p=>p[0]*L+O.w/2),Y=q.map(p=>p[1]*L+O.h/2);
-        const a=Math.max(0,Math.min(O.w-2,Math.floor(Math.min(...X))-2)),b=Math.max(0,Math.min(O.h-2,Math.floor(Math.min(...Y))-2)),c=Math.max(a+2,Math.min(O.w,Math.ceil(Math.max(...X))+2)),d=Math.max(b+2,Math.min(O.h,Math.ceil(Math.max(...Y))+2)),data=O.read(a,b,c-a,d-b);
+        const a=Math.max(0,Math.min(O.w-2,Math.floor(Math.min(...X))-pad)),b=Math.max(0,Math.min(O.h-2,Math.floor(Math.min(...Y))-pad)),c=Math.max(a+2,Math.min(O.w,Math.ceil(Math.max(...X))+pad)),d=Math.max(b+2,Math.min(O.h,Math.ceil(Math.max(...Y))+pad)),data=O.read(a,b,c-a,d-b);
         w.postMessage({tile:{S:{w:c-a,h:d-b,data,L,cx:O.w/2-a,cy:O.h/2-b},x,y,w:n,h}},[data.buffer])}
-      const r=reply();w.postMessage({row:h});await r;tell(`사진을 만드는 중입니다… ${Math.round((y+h)/H*100)}%`,true)}
+      const r=reply();w.postMessage({row:h,y});await r;tell(`사진을 만드는 중입니다… ${Math.round((y+h)/H*100)}%`,true)}
     const r=reply();w.postMessage({end:1});const parts=await r,head=[new Uint8Array([0xff,0xd8])];
     if(exif)try{head.push(writeExif(exif,false).seg)}catch(e){} // 위치 정보는 언제나 뺀다
     return{file:new File([...head,...parts],name+"_보정.jpg",{type:"image/jpeg"}),W,H};
@@ -158,7 +158,7 @@ $("saveall").onclick=()=>together(async l=>{
 });
 $("autoall").onclick=()=>together(async l=>{
   const old=[];
-  const{fail}=await each(l,"자동 보정하는 중입니다",async i=>{old.push([i,i.edit,i.thumb,i.ar]);renderPlain();C=autoColor();look="자동";await keepEdits()});
+  const{fail}=await each(l,"자동 보정하는 중입니다",async i=>{old.push([i,i.edit,i.thumb,i.ar]);renderPlain();C={...autoColor(),date:C.date,when:C.when};look="자동";await keepEdits()});
   if(!old.length)return;
   box2(`${old.length}장을 자동 보정했습니다`,(fail.length?`${fail.length}장은 열지 못했습니다. `:"")+"사진을 하나씩 열어 더 다듬을 수 있습니다.","확인","되돌리기");
   if(await answer())return;

@@ -7,13 +7,15 @@ const MAXPX=IOS?16.7e6:TOUCH?25e6:50e6; // 아이폰 브라우저가 다룰 수 
 const FRAMED=self!==top; // Claude 페이지 안에서는 아이폰 공유 창을 띄울 수 없다
 const KEYS=["roll","pitch","yaw"], LIMIT={roll:45,pitch:30,yaw:30};
 const GEO=[["pitch","위아래 원근",30],["yaw","좌우 원근",30]];
-const COL=[["exp","밝기"],["con","대비"],["hl","밝은 부분"],["sh","어두운 부분"],["temp","따뜻함"],["tint","색조 (초록↔자주)"],["vib","생동감"],["sat","채도"],["clar","또렷함"],["vig","가장자리 어둡게"],["grain","그레인 양"],["gsize","크기"],["grough","거칠기"]];
+const COL=[["exp","밝기"],["con","대비"],["hl","밝은 부분"],["sh","어두운 부분"],["temp","따뜻함"],["tint","색조"],["vib","생동감"],["sat","채도"],["clar","또렷함"],["vig","가장자리 어둡게"],["grain","그레인 양"],["gsize","크기"],["grough","거칠기"]];
 const GROUP={light:["exp","con","hl","sh"],color:["temp","tint","vib","sat"],fx:["clar","vig"],grain:["grain","gsize","grough"]};
 const DEF={gsize:25,grough:50}; // 0이 아닌 처음 값. 그레인 양이 0이면 아무 효과가 없다
-const LOOKS=[["원본",{}],["자동",null],["맑게",{exp:12,con:10,hl:-20,sh:20,temp:-6,vib:30,clar:10}],["따뜻하게",{exp:6,hl:-15,sh:12,temp:28,tint:4,vib:15}],
+const LOOKS=[["원본",{}],["자동",null],["포지티브",{film:"pos",con:26,hl:-16,sh:-10,sat:12,vib:10,clar:24,vig:24,grain:14,gsize:12,grough:45}],["네거티브",{film:"neg",con:-14,hl:-22,sh:14,sat:-22,temp:4,grain:16,gsize:30,grough:55}],
+  ["빈티지디카",{film:"ccd",exp:8,con:20,hl:22,sh:-8,temp:-12,tint:3,vib:18,sat:14,clar:-6}],["플래시스냅",{film:"flash",exp:8,con:22,hl:18,sh:-10,temp:-6,vib:20,sat:8,clar:12}],["맑게",{exp:12,con:10,hl:-20,sh:20,temp:-6,vib:30,clar:10}],["따뜻하게",{exp:6,hl:-15,sh:12,temp:28,tint:4,vib:15}],
   ["차분하게",{con:-15,hl:-25,sh:20,sat:-25,temp:-4}],["필름",{con:12,hl:-35,sh:25,temp:12,tint:-6,sat:-15,clar:-10}],["흑백",{con:25,hl:-10,sh:10,sat:-100,clar:20}]];
 const RATIO=[["원본",0],["자유",-1],["1:1",1],["4:5",4/5],["9:16",9/16],["16:9",16/9]];
-const zeroC=()=>Object.fromEntries(COL.map(c=>[c[0],DEF[c[0]]||0])), colored=c=>COL.some(([k])=>!(k in DEF)&&c[k]), zeroA=()=>({roll:0,pitch:0,yaw:0});
+/* film: 필름·디카 느낌의 이름(render.js의 FILM). date: 날짜 각인 모양(0은 없음). when: 직접 고친 날짜 */
+const zeroC=()=>({...Object.fromEntries(COL.map(c=>[c[0],DEF[c[0]]||0])),film:"",date:0,when:""}), colored=c=>!!c.film||COL.some(([k])=>!(k in DEF)&&c[k]), zeroA=()=>({roll:0,pitch:0,yaw:0});
 let src=null,prev=null,name="사진",exif=null,segs=null,guides=[],base=null,drag=null,drawing=false,comparing=false;
 let view=null; // 자르기 화면에서 사진을 키워 보는 정도와 자리
 let zoom={k:1,x:0,y:0},zooming=false,whole=null,fixes=[],stroke=null,tool="spot",daubs=[],filling=false; // 확대한 정도와 가운데 자리, 지운 자리들
@@ -148,7 +150,7 @@ async function store1(mode,work){db??=connect();const mine=db;let d;try{d=await 
   t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error||Object.assign(Error("abort"),{name:"UnknownError"}))})}
 const infoOf=i=>({id:i.id,name:i.name,size:i.size,ar:i.ar,thumb:i.thumb,edit:i.edit,fav:!!i.fav});
 const fileOf=async i=>i.file||await store("readonly",(a,f)=>f.get(i.id));
-const touched=e=>!!e&&(KEYS.some(k=>Math.abs(e.A[k])>.05)||colored(e.C)||!!e.ratio||!!e.turns||!!e.crop||!!e.fixes?.length);
+const touched=e=>!!e&&(KEYS.some(k=>Math.abs(e.A[k])>.05)||colored(e.C)||!!e.C.date||!!e.ratio||!!e.turns||!!e.crop||!!e.fixes?.length);
 const small=c=>{const k=Math.min(1,720/Math.max(c.width||c.naturalWidth,c.height||c.naturalHeight)),n=document.createElement("canvas");
   n.width=Math.max(1,Math.round((c.naturalWidth||c.width)*k));n.height=Math.max(1,Math.round((c.naturalHeight||c.height)*k));
   const x=n.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,n.width,n.height);x.imageSmoothingQuality="high";x.drawImage(c,0,0,n.width,n.height);return n};
@@ -191,7 +193,7 @@ async function bring(item,tight=1){ // 사진과 그 사진의 보정 값을 작
     to(f.t);const a=c.width/f.W,b=c.height/f.H,g={t:f.t,x:Math.round(f.x*a),y:Math.round(f.y*b),w:Math.max(1,Math.round(f.w*a)),h:Math.max(1,Math.round(f.h*b)),W:c.width,H:c.height,ready:Promise.resolve(blob)},z=c.getContext("2d");
     g.px=z.getImageData(g.x,g.y,g.w,g.h);z.drawImage(p,g.x,g.y,g.w,g.h);done.push(g)}
   to(e?.turns||0);
-  useSource(c);fixes=done;torn=bad;if(bad.length)o.info=[o.info,`지운 자리 ${bad.length}곳은 불러오지 못했습니다. 그 자리는 다시 지워 주세요.`].filter(Boolean).join(" ");full=o.dim;now=item;exif=o.got;past=[];name=item.name.replace(/\.[^.]+$/,"")||"사진";
+  useSource(c);fixes=done;torn=bad;if(bad.length)o.info=[o.info,`지운 자리 ${bad.length}곳은 불러오지 못했습니다. 그 자리는 다시 지워 주세요.`].filter(Boolean).join(" ");full=o.dim;now=item;exif=o.got;readShotAt();past=[];name=item.name.replace(/\.[^.]+$/,"")||"사진";
   ({A,C,ratio,look,mode,turns,guides,base,crop=null}=e?{...e,A:{...e.A},C:{...zeroC(),...e.C},guides:[...e.guides]}:{A:zeroA(),C:zeroC(),ratio:0,look:"원본",mode:"",turns:0,guides:[],base:null});
   const f=o.got?lens(o.got,c.width,c.height):0;lensKnown=!!f;F=e&&KEYS.some(k=>e.A[k])?e.F||.85:f||PHONE;clean=bad.length?"":stamp(); // 예전에 맞춰 둔 사진은 그때 값 그대로
   return o;

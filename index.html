@@ -12,7 +12,7 @@
 <!-- 바깥과의 통신을 모두 막는다: 사진이 이 기기를 떠날 길이 없다 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; worker-src 'self' blob:; manifest-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 <!-- 아이콘: Lucide (lucide.dev), 사용 허락 조건은 licenses.txt -->
@@ -23,13 +23,13 @@
     <div id="stage"><div id="view"><canvas id="pic"></canvas><canvas id="over"></canvas></div><div id="dial" role="slider" tabindex="0" aria-label="각도" aria-valuemin="-45" aria-valuemax="45"><canvas></canvas><button id="v-roll" tabindex="-1" aria-label="각도를 0으로">0.00°</button></div><button id="fit" hidden></button><div id="msg" role="status" hidden></div></div>
   </div>
   <div id="ctl">
-    <div id="panel" hidden><div data-p="light"></div><div data-p="color"></div><div data-p="fx"></div><div data-p="grain"></div><div data-p="geo"></div></div>
+    <div id="panel" hidden><div data-p="light"></div><div data-p="color"></div><div data-p="fx"></div><div data-p="grain"></div><div data-p="geo"></div><div data-p="date"></div></div>
     <div id="size" hidden></div>
     <div class="row" data-t="look" id="looks"></div>
     <div id="sub" role="tablist" hidden><button role="tab" data-sub="crop">종횡비</button><button role="tab" data-sub="fix">도형</button></div>
     <div class="row ic" data-t="crop"><div id="ratio" style="display:contents"></div><button id="rot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>돌리기</button></div>
     <div class="row ic" data-t="fix"><button data-auto="a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg>자동</button><button data-auto="r"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/></svg>수평</button><button data-auto="v"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18"/></svg>수직</button><button data-auto="f"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>전체</button><button id="draw" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M17.5 6.5l-11 11"/></svg>선 긋기</button><button data-o="geo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4h9L21 20H3z"/><path d="M12 4v16"/></svg>원근</button></div>
-    <div class="row" data-t="adj"><button id="auto">자동</button><button data-o="light">밝기</button><button data-o="color">색상</button><button data-o="fx">효과</button><button data-o="grain">그레인</button></div>
+    <div class="row" data-t="adj"><button id="auto">자동</button><button data-o="light">밝기</button><button data-o="color">색상</button><button data-o="fx">효과</button><button data-o="grain">그레인</button><button data-o="date">날짜</button></div>
     <div class="row" data-t="heal"><button id="spot" aria-pressed="true">잡티 제거</button><button id="obj" aria-pressed="false">물건 지우기</button><button id="unheal">모두 되살리기</button></div>
     <div id="tabs" role="tablist"><button role="tab" data-go="adj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg>보정</button><button role="tab" data-go="crop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>자르기</button><button role="tab" data-go="heal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 21H8a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21"/><path d="m5.082 11.09 8.828 8.828"/></svg>제거</button><button role="tab" data-go="look"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12z"/></svg>프리셋</button></div>
     <div id="cbar" hidden><button id="cancel" aria-label="취소"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button><h2>자르기·맞추기</h2><button id="ok" aria-label="적용하고 저장"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
@@ -42,12 +42,12 @@
   <div id="hello" hidden><button id="add0" class="k"><img src="cat.png" alt="" width="150" height="150"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>사진 가져오기</span></button><p>사진은 이 휴대폰 안에서만 처리됩니다.</p></div>
   <p id="nofav" hidden>즐겨찾기한 사진이 없습니다.<br>사진을 열고 위쪽 하트를 누르면 여기에 모입니다.</p>
   <div id="grid"></div>
-  <footer id="gadd"><button id="gout" class="z" aria-label="사진 작게 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M8 11h6"/></svg></button><button id="add" class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>사진 가져오기</button><button id="gin" class="z" aria-label="사진 크게 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6"/><path d="M8 11h6"/></svg></button></footer>
+  <footer id="gadd"><button id="add" class="k"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>사진 가져오기</button></footer>
   <footer id="gdel" hidden><button id="saveall" class="k" disabled>사진 앱에 저장</button><button id="all">모두 선택</button><button id="autoall" disabled>자동 보정</button><button id="del" disabled>삭제</button></footer>
 </div>
 <dialog id="meta"><h2>사진 정보</h2><dl id="facts"></dl><div class="stack"><button id="metano">닫기</button></div></dialog>
-<dialog id="from"><h2>어디에서 가져올까요?</h2>
-  <div class="stack"><button class="k" data-in="file">사진첩</button><button data-in="sd">SD카드</button><button data-in="cam">카메라로 찍기</button><button id="fromno" class="p">닫기</button></div></dialog>
+<dialog id="from" aria-label="사진 가져오기">
+  <div class="stack" style="margin-top:0"><button class="k" data-in="file">사진첩</button><button data-in="sd">SD카드</button><button data-in="cam">카메라로 찍기</button><button id="fromno" class="p">닫기</button></div></dialog>
 <dialog id="sdhelp"><h2>SD카드에서 가져오기</h2>
   <ol style="margin:12px 0;padding-left:22px"><li>카드 리더기로 카드를 연결하세요.</li><li>아래 버튼을 누르고 ‘파일 선택’을 고르세요.</li><li>‘둘러보기’에서 카드 이름을 누르고 DCIM 폴더를 여세요.</li><li>사진을 고르고 ‘열기’를 누르세요.</li></ol>
   <p class="note">카드 이름이 안 보이면 아이폰의 ‘사진’ 앱에서 먼저 가져온 뒤, 여기서 ‘사진첩’을 누르세요.</p>
@@ -58,11 +58,12 @@
   <div class="stack"><button class="k" id="bgo"></button><button id="bno"></button></div></dialog>
 <dialog id="done"><h2>사진을 길게 눌러 저장하세요</h2><p style="margin-top:8px">아래 사진을 꾹 누르고 ‘사진 앱에 저장’을 고르세요.</p><img id="result" alt="보정한 사진">
   <div class="stack"><button class="k" id="keep">파일로 내려받기</button><button id="close">닫기</button></div></dialog>
-<script src="js/render.js?v=27"></script>
-<script src="js/align.js?v=27"></script>
-<script src="js/store.js?v=27"></script>
-<script src="js/export.js?v=27"></script>
-<script src="js/heal.js?v=27"></script>
-<script src="js/ui.js?v=27"></script>
+<script src="js/render.js?v=28"></script>
+<script src="js/align.js?v=28"></script>
+<script src="js/store.js?v=28"></script>
+<script src="js/export.js?v=28"></script>
+<script src="js/date.js?v=28"></script>
+<script src="js/heal.js?v=28"></script>
+<script src="js/ui.js?v=28"></script>
 </body>
 </html>

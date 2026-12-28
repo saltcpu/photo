@@ -53,7 +53,7 @@ let queued=false;
 function paint(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;render()})}}
 function render(){
   for(const[k]of GEO){$(k).value=A[k];$("v-"+k).textContent=(Math.round(A[k]*10)/10||0).toFixed(1)+"°"}
-  dial();
+  dial();dateUI();
   for(const[k]of COL){$(k).value=C[k];$("v-"+k).textContent=(C[k]>0&&!GROUP.grain.includes(k)?"+":"")+Math.round(C[k])}
   for(const k in DEF){$(k).disabled=!C.grain;$(k).parentNode.querySelectorAll(".by").forEach(b=>b.disabled=!C.grain);$(k).parentNode.classList.toggle("off",!C.grain)}
   const off=(q,f)=>document.querySelectorAll(q).forEach(f), bent=KEYS.some(k=>Math.abs(A[k])>.05), did=g=>GROUP[g].some(k=>!(k in DEF)&&C[k]);
@@ -61,8 +61,8 @@ function render(){
   off("#ratio button",(b,i)=>b.setAttribute("aria-pressed",RATIO[i][1]===ratio));
   off("[data-auto]",b=>b.setAttribute("aria-pressed",b.dataset.auto===mode));
   $("auto").setAttribute("aria-pressed",look==="자동");$("undo").setAttribute("aria-disabled",!past.length&&!daubs.length);$("wipe").hidden=tool!=="obj";$("wno").disabled=$("wgo").disabled=!daubs.length;$("spot").setAttribute("aria-pressed",tool==="spot");$("obj").setAttribute("aria-pressed",tool==="obj");$("unheal").disabled=!fixes.length;
-  off("[data-o]",b=>{const o=b.dataset.o;b.setAttribute("aria-expanded",o===opened);b.classList.toggle("dot",o==="geo"?GEO.some(g=>Math.abs(A[g[0]])>.05):did(o))});
-  const used={heal:fixes.length,look:look&&look!=="원본"&&look!=="자동",crop:ratio||turns||crop||bent,adj:Object.keys(GROUP).some(did)};
+  off("[data-o]",b=>{const o=b.dataset.o;b.setAttribute("aria-expanded",o===opened);b.classList.toggle("dot",o==="geo"?GEO.some(g=>Math.abs(A[g[0]])>.05):o==="date"?!!C.date:did(o))});
+  const used={heal:fixes.length,look:look&&look!=="원본"&&look!=="자동",crop:ratio||turns||crop||bent,adj:Object.keys(GROUP).some(did)||!!C.date};
   off("[data-go]",b=>{const t=b.dataset.go;b.setAttribute("aria-selected",t===tab);b.classList.toggle("dot",!!used[t])});
   off("[data-sub]",b=>b.setAttribute("aria-selected",b.dataset.sub===tab));
   if(!src)return;
@@ -82,12 +82,12 @@ function render(){
   const cw=Math.max(1,Math.round(box.w*k)),ch=Math.max(1,Math.round(box.h*k));
   $("view").style.width=cw+"px";$("view").style.height=ch+"px";
   const q=Math.min(devicePixelRatio||1,PREVIEW/Math.max(cw,ch)),W=Math.max(2,Math.round(cw*q)),H=Math.max(2,Math.round(ch*q));
-  const sharp=(big||cropping&&view)&&!zooming&&k*q>Math.max(prev.w,prev.h)*1.05,key=[W,H,sharp,...m,box.x,box.y,box.w,box.h].join();
-  if(!cache||cache.key!==key){const data=new Uint8ClampedArray(W*H*4);warp(sharp?piece(m,box,k*q):prev,data,W,H,0,H,m,box);cache={key,W,H,data,map:overall(m,sb).map}}
+  const sharp=(big||cropping&&view)&&!zooming&&k*q>Math.max(prev.w,prev.h)*1.05,Z=comparing&&!result?null:lensOf(C),key=[W,H,sharp,Z?C.film:"",...m,box.x,box.y,box.w,box.h].join();
+  if(!cache||cache.key!==key){const data=new Uint8ClampedArray(W*H*4);warp(sharp?piece(m,box,k*q):prev,data,W,H,0,H,m,box,Z);cache={key,W,H,data,map:overall(m,sb).map}}
   const c=$("pic");if(c.width!==W||c.height!==H){c.width=W;c.height=H}
   const im=new ImageData(W,H);
-  if(comparing&&!result)im.data.set(cache.data);else color(cache.data,im.data,W,H,0,H,cropping?{...tables(C),vig:0}:tables(C),cache.map,V,box);
-  c.getContext("2d").putImageData(im,0,0);
+  if(comparing&&!result)im.data.set(cache.data);else color(cache.data,im.data,W,H,0,H,cropping?{...tables(C),vig:0,flash:0}:tables(C),cache.map,V,box);
+  c.getContext("2d").putImageData(im,0,0);if(C.date&&!cropping&&(!comparing||result))drawStamp(c.getContext("2d"),W,H,V);
   frame={m,box,cw,ch,fr,V,fit,k,crop:cropping?fr:null};overlay();histogram(im.data);
 }
 function overall(m,fr){ // 확대했을 때도 밝기 지도와 자동 보정은 사진 전체를 보고 정한다
@@ -164,7 +164,7 @@ function drawLooks(){ // 프리셋마다 지금 사진으로 작은 미리보기
   if(!src||!cache)return;
   if(!mini){const k=112/Math.min(src.width,src.height);mini=shrink(Math.max(1,Math.round(src.width*k)),Math.max(1,Math.round(src.height*k)));mini.map=baseMap(mini.data,mini.w,mini.h)}
   document.querySelectorAll("#looks canvas").forEach((c,i)=>{c.width=mini.w;c.height=mini.h;const im=new ImageData(mini.w,mini.h),v=LOOKS[i][1];
-    color(mini.data,im.data,mini.w,mini.h,0,mini.h,tables(v?{...zeroC(),...v}:autoColor()),mini.map);c.getContext("2d").putImageData(im,0,0)});
+    color(mini.data,im.data,mini.w,mini.h,0,mini.h,tables(v?{...zeroC(),...v}:autoColor()),mini.map,undefined,{x:-.5,y:-.5,w:1,h:1});c.getContext("2d").putImageData(im,0,0)});
 }
 function setDraw(v){if(v!==drawing){view=null;zoom={k:1,x:0,y:0}}drawing=v;$("draw").setAttribute("aria-pressed",v);$("over").classList.toggle("draw",v)}
 function undo(){
@@ -196,14 +196,14 @@ let favOnly=false,reel=[]; // favOnly: 즐겨찾기만 보는 중. reel: 목록�
 const shown=()=>favOnly?files.filter(i=>i.fav):files;
 const reelNow=()=>{const r=reel.filter(i=>files.includes(i));return r.includes(now)?r:files};
 function status(){
-  const L=shown();document.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-checked",!!b.dataset.f===favOnly));$("filtb").firstChild.textContent=favOnly?"즐겨찾기":"모든 사진";$("fav").setAttribute("aria-pressed",!!now?.fav);$("nofav").hidden=!files.length||!!L.length;zoomBtns();
+  const L=shown();document.querySelectorAll("[data-f]").forEach(b=>b.setAttribute("aria-checked",!!b.dataset.f===favOnly));$("filtb").firstChild.textContent=favOnly?"즐겨찾기":"모든 사진";$("fav").setAttribute("aria-pressed",!!now?.fav);$("nofav").hidden=!files.length||!!L.length;
   $("gs").textContent=picking&&chosen.size?`${chosen.size}장 선택됨`:todo.length?`${L.length}장 · ${todo.length}장 준비 중`:`${L.length}장`;
   $("sel").textContent=picking?"취소":"선택";$("sel").disabled=!L.length;$("gal").classList.toggle("pickm",picking);
   $("gadd").hidden=picking||!files.length;$("gdel").hidden=!picking;$("del").disabled=$("autoall").disabled=$("saveall").disabled=!chosen.size;$("saveall").textContent=chosen.size?`${chosen.size}장 사진 앱에 저장`:"사진 앱에 저장";$("all").textContent=chosen.size&&chosen.size===L.length?"모두 해제":"모두 선택";
   $("sel").hidden=!files.length;$("grid").hidden=!L.length;$("gs").hidden=!files.length;$("hello").hidden=!ready||!!files.length;
   const first=!$("hello").hidden;$("gal").classList.toggle("first",first);document.querySelector("meta[name=theme-color]").content=first&&!$("gal").hidden?"#fcfbf7":"#000000"; // 사진이 없는 첫 화면만 크림색
 }
-function list(){files.forEach(tile);reel=[...shown()];$("grid").replaceChildren(...reel.map(i=>i.el),document.createElement("i"));status()}
+function list(){grid.style.setProperty("--z",gz=sizes[inList()]);files.forEach(tile);reel=[...shown()];$("grid").replaceChildren(...reel.map(i=>i.el),document.createElement("i"));status()}
 function setGal(v){if(v)folded=false;if(v&&$("gal").hidden)keepEdits();setPicking(false);$("gal").hidden=!v;$("ed").inert=v;if(v){list();say("")}else paint()}
 function setPicking(v){picking=v;chosen.clear();files.forEach(tile);status()}
 /* 고르는 중에 옆으로 끌면 지나간 사진이 모두 골라진다. 이미 고른 사진에서 시작하면 반대로 빠진다 */
@@ -222,15 +222,14 @@ grid.onpointermove=e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)
     Object.assign(sweep,{on:true,had:new Set(chosen),add:!chosen.has(sweep.i),from:shown().indexOf(sweep.i)});sweep.to=sweep.from;swept=true;grid.setPointerCapture(e.pointerId);sweepRun()}
   sweepTo()};
 grid.onpointerup=grid.onpointercancel=()=>{unpress();sweep=null;if(swept)setTimeout(()=>swept=false,60)};
-/* 목록의 사진 크기: 두 손가락으로 벌리거나 오므리고, 아래쪽 돋보기로 한 단계씩 바꾼다. 모든 사진과 즐겨찾기가 같은 크기를 쓴다 */
-const SIZES=[.5,.72,1,1.45,2.2];let gz=1,gpin=null;try{gz=+localStorage.getItem("photo-size")||1}catch(e){}
-const zoomBtns=()=>{const no=!shown().length;$("gout").disabled=no||gz<=SIZES[0]+.01;$("gin").disabled=no||gz>=SIZES.at(-1)-.01};
-function sizeTo(v){gz=Math.max(SIZES[0],Math.min(SIZES.at(-1),v||1));grid.style.setProperty("--z",gz);zoomBtns()}
-const keepSize=()=>{try{localStorage.setItem("photo-size",gz.toFixed(3))}catch(e){}};
+/* 목록의 사진 크기: 두 손가락으로 벌리거나 오므린다. 모든 사진과 즐겨찾기가 각자 크기를 기억한다 */
+const SMALLEST=.5,LARGEST=2.2,sizes={all:1,fav:1};let gz=1,gpin=null;const inList=()=>favOnly?"fav":"all";
+try{const v=JSON.parse(localStorage.getItem("photo-size"));if(typeof v==="number")sizes.all=sizes.fav=v;else for(const k in sizes)sizes[k]=+v?.[k]||1}catch(e){}
+function sizeTo(v){gz=sizes[inList()]=Math.max(SMALLEST,Math.min(LARGEST,v||1));grid.style.setProperty("--z",gz)}
+const keepSize=()=>{try{localStorage.setItem("photo-size",JSON.stringify(sizes))}catch(e){}};
 function anchor(x,y){let a=null,m=1/0;for(const i of shown()){const r=i.el?.getBoundingClientRect();if(!r?.height)continue;const d=Math.hypot(Math.max(r.left-x,0,x-r.right),Math.max(r.top-y,0,y-r.bottom));if(d<m){m=d;a={el:i.el,v:Math.max(0,Math.min(1,(y-r.top)/r.height))};if(!d)break}}return a} // 그 자리에 있던 사진
 const stay=(a,y)=>{if(!a)return;const r=a.el.getBoundingClientRect();grid.scrollTop+=r.top+a.v*r.height-y}; // 크기가 바뀌어도 보던 사진이 제자리에 있게
-function sizeStep(d){const r=grid.getBoundingClientRect(),y=r.top+r.height/2,a=grid.scrollTop<2?null:anchor(r.left+r.width/2,y),v=d>0?SIZES.find(s=>s>gz+.01):SIZES.findLast(s=>s<gz-.01);if(!v)return;sizeTo(v);stay(a,y);keepSize()}
-$("gout").onclick=()=>sizeStep(-1);$("gin").onclick=()=>sizeStep(1);sizeTo(gz);
+sizeTo(sizes.all);
 const two=e=>{const[a,b]=e.touches;return{d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1,x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2}};
 grid.addEventListener("touchstart",e=>{if(e.touches.length!==2)return;unpress();sweep=null;swept=true;const t=two(e);gpin={d:t.d,z:gz,a:anchor(t.x,t.y)}},{passive:true});
 grid.addEventListener("touchmove",e=>{if(!gpin||e.touches.length<2)return;if(e.cancelable)e.preventDefault();const t=two(e),first=!gpin.to;gpin.to=t;
@@ -342,7 +341,7 @@ for(const[k]of COL){const e=$(k);
   e.addEventListener("pointermove",p=>{if(nudge&&Math.abs(p.clientX-nudge.x)>6)nudge.moved=true});
   e.addEventListener("pointercancel",()=>nudge=null);
   e.addEventListener("pointerup",()=>{const n=nudge;if(n?.k===k&&!n.moved&&!slid?.on)stepBy(k,n.d);setTimeout(()=>{if(nudge===n)nudge=null},60)})}
-const setLook=i=>{mark();C=LOOKS[i][1]?{...zeroC(),...LOOKS[i][1]}:autoColor();look=LOOKS[i][0];paint()};
+const setLook=i=>{mark();C={...(LOOKS[i][1]?{...zeroC(),...LOOKS[i][1]}:autoColor()),date:C.date,when:C.when};look=LOOKS[i][0];paint()};
 document.querySelectorAll("#looks button").forEach((b,i)=>b.onclick=()=>setLook(look===LOOKS[i][0]?0:i));
 $("auto").onclick=()=>setLook(look==="자동"?0:1);
 document.querySelectorAll("#ratio button").forEach((b,i)=>b.onclick=()=>{const v=RATIO[i][1];mark();view=null;crop=v<0?{...frameBox(matrix(A))}:null;ratio=v;paint();if(v<0)say("흰 테두리를 끌어 자르고, 안쪽을 끌어 옮기세요. 두 손가락으로 벌리면 사진만 커집니다.")});
