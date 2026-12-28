@@ -1,6 +1,6 @@
 {
- "name": "Meow room",
- "short_name": "Meow room",
+ "name": "Photo room",
+ "short_name": "Photo room",
  "lang": "ko",
  "start_url": "./",
  "scope": "./",
