@@ -36,8 +36,8 @@ svg{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-l
 #dial canvas{display:block;width:100%;height:100%}
 #dial button{position:absolute;left:50%;top:0;transform:translateX(-50%);min-height:32px;padding:2px 14px;background:none;font-weight:400;font-variant-numeric:tabular-nums}
 .sl.min input::-webkit-slider-runnable-track{background:#a9a9a9}.sl.off{opacity:.4}
-[data-p=date]{max-width:calc(480px - 2*var(--side));margin:auto}#stamps{display:flex;justify-content:space-between;margin:0 -4px}#stamps button{display:grid;place-items:center;min-height:49px;padding:4px;background:none}
-#stamps canvas{width:61px;aspect-ratio:3/2;border-radius:5px}#stamps [aria-pressed=true] canvas{outline:2px solid #fff;outline-offset:2px}
+[data-p=date]{max-width:calc(480px - 2*var(--side));margin:auto}#stamps{display:flex;gap:4px;margin:0 -4px}#stamps button{flex:1;min-width:0;display:grid;align-items:center;min-height:49px;padding:4px;background:none}
+#stamps canvas{width:100%;height:41px;border-radius:5px}#stamps [aria-pressed=true] canvas{outline:2px solid #fff;outline-offset:2px}
 #whenl{display:flex;justify-content:center;margin:8px auto 0;font-size:15px}#whenl.off{opacity:.4}#when{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:100%;min-width:0;margin:0;font:inherit;color:#fff;background:var(--up);border:0;border-radius:10px;min-height:44px;padding:4px 12px;text-align:center}#when::-webkit-date-and-time-value{text-align:center}
 #panel,#size{padding:8px var(--side) 6px}
 #wipe{display:grid;grid-template-columns:2fr 3fr;gap:8px;max-width:640px;margin:4px auto 0}

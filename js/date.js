@@ -49,8 +49,8 @@ document.querySelector("[data-p=date]").innerHTML=`<div id="stamps">${STAMPS.map
 function dateUI(){
   document.querySelectorAll("[data-stamp]").forEach((b,i)=>b.setAttribute("aria-pressed",i===C.date));
   $("when").value=stampAt();$("whenl").classList.toggle("off",!C.date);$("when").disabled=!C.date;
-  if(opened!=="date")return;const at=stampAt()||nowAt();if(dateUI.at===at)return;dateUI.at=at;
-  document.querySelectorAll("[data-stamp] canvas").forEach((c,i)=>{const x=c.getContext("2d"),W=c.width,H=c.height,g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#3a3f45");g.addColorStop(1,"#15171a");x.fillStyle=g;x.fillRect(0,0,W,H);
+  if(opened!=="date")return;const at=stampAt()||nowAt(),cw=document.querySelector("[data-stamp] canvas").clientWidth||104,key=at+cw;if(dateUI.at===key)return;dateUI.at=key;
+  document.querySelectorAll("[data-stamp] canvas").forEach((c,i)=>{c.width=cw*3;c.height=123;const x=c.getContext("2d"),W=c.width,H=c.height,g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#3a3f45");g.addColorStop(1,"#15171a");x.fillStyle=g;x.fillRect(0,0,W,H);
     if(!i){x.strokeStyle="#9b9b9b";x.lineWidth=3;x.beginPath();x.moveTo(W/2-14,H/2+14);x.lineTo(W/2+14,H/2-14);x.stroke();return}
     const s=makeStamp(1200,900,i,at),k=Math.min((W+8)/s.w,(H-10)/s.h);putStamp(x,s,(W-s.w*k)/2,(H-s.h*k)/2,s.w*k,s.h*k)});lastStamp=null}
 document.querySelectorAll("[data-stamp]").forEach((b,i)=>b.onclick=()=>{if(!src||i===C.date)return;mark();C.date=i;let t="";if(i&&!stampAt()){C.when=nowAt();t="사진에 찍은 날짜가 없어 오늘 날짜를 넣었습니다. 아래에서 바꿀 수 있습니다."}paint();if(t)say(t)});
