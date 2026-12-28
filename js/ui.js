@@ -521,7 +521,7 @@ new ResizeObserver(paint).observe($("stage"));
 go("adj");list();
 store("readonly",a=>a.getAll()).then(l=>{ // 지난번에 가져온 사진 이어 보기
   ready=true;if(!l.length)return status();
-  for(const i of l)i.saved=true;
+  for(const i of l){i.saved=true;if(i.edit?.C?.date>2)i.edit.C.date=1} // 없앤 "심플" 각인은 필름으로
   const key=i=>i.id.split("-");l.sort((a,b)=>key(b)[0]-key(a)[0]||key(a)[1]-key(b)[1]);
   files=[...files,...l];list();
 }).catch(()=>{ready=true;status()});
