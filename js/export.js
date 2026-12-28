@@ -82,7 +82,7 @@ async function openOriginal(item){
 const full0=t=>Object.assign(Error(t),{full:true});
 function sofSize(a){for(let p=2;p+9<a.length&&a[p]===0xff;){const t=a[p+1];if(t===0xff){p++;continue}if(t>=0xc0&&t<=0xc2)return{h:a[p+5]<<8|a[p+6],w:a[p+7]<<8|a[p+8]};if(t===0xda)return null;p+=2+(a[p+2]<<8|a[p+3])}return null}
 /* 지금 작업대에 올라와 있는 사진(item)을 만든다. small: 원본 크기가 안 될 때 사용자가 허락하면 줄인 크기로 */
-async function make(tell=say,item=now,small=false){
+async function make(tell=say,item=now,small=false,check=()=>{}){
   const m=matrix(A),box=frameBox(m),map=overall(m,box).map;
   const O=small?{w:src.width,h:src.height,read:(x,y,w,h)=>src.getContext("2d").getImageData(x,y,w,h).data,done(){}}:await openOriginal(item).catch(e=>{throw e.full||e.unread?e:full0(e.message)});
   const L=Math.max(O.w,O.h);
@@ -90,10 +90,10 @@ async function make(tell=say,item=now,small=false){
   const W=Math.max(1,Math.round(box.w*L)),H=Math.max(1,Math.round(box.h*L)),url=URL.createObjectURL(new Blob([WORK()],{type:"text/javascript"})),w=new Worker(url);
   let ok,no;w.onmessage=e=>ok(e.data);w.onerror=e=>no(full0(e.message));const reply=()=>new Promise((a,b)=>{ok=a;no=b});
   try{
-    w.postMessage({job:{W,H,F,C:{...C},m,box,map,stamp:stampPixels(W,H)}});
+    await check();w.postMessage({job:{W,H,F,C:{...C},m,box,map,stamp:stampPixels(W,H)}});
     const TW=512,TH=256,Z=lensOf(C),pad=2+(Z?Math.ceil(L*(Z.soft+Z.ca*1.6)):0); // pad: 렌즈 느낌은 옆의 점까지 읽는다
     for(let y=0;y<H;y+=TH){const h=Math.min(TH,H-y);
-      for(let x=0;x<W;x+=TW){const n=Math.min(TW,W-x),q=[[0,0],[1,0],[1,1],[0,1]].map(p=>inv(m,box.x+box.w*(x+n*p[0])/W,box.y+box.h*(y+h*p[1])/H)),X=q.map(p=>p[0]*L+O.w/2),Y=q.map(p=>p[1]*L+O.h/2);
+      for(let x=0;x<W;x+=TW){await check();const n=Math.min(TW,W-x),q=[[0,0],[1,0],[1,1],[0,1]].map(p=>inv(m,box.x+box.w*(x+n*p[0])/W,box.y+box.h*(y+h*p[1])/H)),X=q.map(p=>p[0]*L+O.w/2),Y=q.map(p=>p[1]*L+O.h/2);
         const a=Math.max(0,Math.min(O.w-2,Math.floor(Math.min(...X))-pad)),b=Math.max(0,Math.min(O.h-2,Math.floor(Math.min(...Y))-pad)),c=Math.max(a+2,Math.min(O.w,Math.ceil(Math.max(...X))+pad)),d=Math.max(b+2,Math.min(O.h,Math.ceil(Math.max(...Y))+pad)),data=O.read(a,b,c-a,d-b);
         w.postMessage({tile:{S:{w:c-a,h:d-b,data,L,cx:O.w/2-a,cy:O.h/2-b},x,y,w:n,h}},[data.buffer])}
       const r=reply();w.postMessage({row:h,y});await r;tell(`사진을 만드는 중입니다… ${Math.round((y+h)/H*100)}%`,true)}
@@ -117,10 +117,28 @@ async function handOver(outs,many=""){
 }
 async function download(outs){for(const f of outs){const a=document.createElement("a"),u=URL.createObjectURL(f);a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4);if(outs.length>1)await new Promise(r=>setTimeout(r,250))}}
 let saving=false,made=null;
+/* 저장할 사진 미리 만들기: 보정하다 손을 떼고 잠시 있으면 조용히 만들어 두어, 저장을 누르면 공유 창이 바로 뜬다. 화면을 만지면 멈추고 양보한다 */
+let early=null,preT=0;
+const same=j=>!!j&&!j.stop&&j.item===now&&j.key===stamp()&&j.px.length===fixes.length&&j.px.every((p,k)=>p===fixes[k].ready);
+function stopPre(){clearTimeout(preT);if(early&&!early.o)early.stop=true}
+function armPre(){clearTimeout(preT);preT=setTimeout(startPre,900)}
+function startPre(){
+  if(!src||!now||saving||opening||filling||comparing||stroke||drag||pull||daubs.length||framed()||tab==="fix"||tab==="crop"||fingers.size||!$("gal").hidden||document.hidden||document.querySelector("dialog[open]"))return;
+  if(!touched(snap())||full&&full.w*full.h>26e6||same(early))return; // 보정하지 않은 사진과 아주 큰 사진은 누를 때 만든다
+  const j=early={item:now,key:stamp(),px:fixes.map(f=>f.ready),stop:false,loud:false,o:null};
+  j.done=make((t,k)=>{if(j.loud)say(t,k)},now,false,async()=>{if(!j.loud)await later(0);if(j.stop)throw Error("멈춤")}).then(o=>{if(!j.stop&&same(j))return j.o=o;j.stop=true;return null}).catch(()=>{j.stop=true;return null});
+}
+async function makeNow(){ // 미리 만든 것이 있으면 그것을, 만드는 중이면 마저 기다려서, 없으면 새로
+  clearTimeout(preT);if(same(early)){const j=early;j.loud=true;const o=j.o||await j.done;if(o)return o}
+  const j={item:now,key:stamp(),px:fixes.map(f=>f.ready),stop:false},o=await make();j.o=o;if(same(j))early=j;return o}
+const onDown=e=>!!e.target.closest?.("#down");
+for(const t of["pointerdown","keydown"])addEventListener(t,e=>{if(!onDown(e))stopPre()},true);
+for(const t of["pointerup","pointercancel","keyup","input","change"])addEventListener(t,e=>{if(onDown(e))return;if(t==="input"||t==="change")stopPre();armPre()},true);
+document.addEventListener("visibilitychange",()=>document.hidden?stopPre():armPre());
 $("down").onclick=async()=>{ // 누르면 바로: 원본 크기로 만들어 위치 정보를 빼고 사진 앱으로
   if(saving||!src)return;saving=true;$("ed").inert=true;compare(false);render();
   try{
-    let o;try{o=await make()}catch(e){
+    let o;try{o=await makeNow()}catch(e){
       if(e.unread)throw e;say("");box2("원본 크기로 만들지 못했습니다",`이 휴대폰에서는 이 사진을 원본 크기로 처리할 수 없습니다. ${src.width}×${src.height} 크기로 줄여서 저장할까요?`,"줄여서 저장","저장하지 않기");
       if(!await answer()){say("저장하지 않았습니다.");return}$("bat").close();o=await make(say,now,true)}
     say("");const r=await handOver([o.file]);if(r!==null)say(r?`${o.W}×${o.H} 크기로 ${IOS?"사진 앱에 넘겼습니다":"다운로드 폴더에 저장했습니다"}. 위치 정보는 뺐습니다.`:"저장하지 않았습니다.");

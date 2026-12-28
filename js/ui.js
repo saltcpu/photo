@@ -48,8 +48,9 @@ function shape(){ // 자를 비율
   return ratio>0&&comparing!=="full"?[w,h,ratio,1]:[w,h,w,h];
 }
 let queued=false;
-function paint(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;render()})}}
+function paint(){if(!queued){queued=true;requestAnimationFrame(()=>{if(queued)render()})}}
 function render(){
+  if(!plain)queued=false; // 지금 그리니 예약해 둔 것은 필요 없다
   for(const[k]of GEO){$(k).value=A[k];$("v-"+k).textContent=(Math.round(A[k]*10)/10||0).toFixed(1)+"°"}
   dial();dateUI();
   for(const[k]of COL){$(k).value=C[k];$("v-"+k).textContent=(C[k]>0&&!GROUP.grain.includes(k)?"+":"")+Math.round(C[k])}
@@ -268,19 +269,24 @@ async function remove(l){
   if(l.includes(now)){release();guides=[];A=zeroA();C=zeroC();ratio=0;look="원본";mode="";turns=0;crop=null;past=[];mini=null;fixes=[]}
   setPicking(false);list();say(`${l.length}장을 삭제했습니다.`);
 }
+function ghost(i){ // 진짜 사진이 놓일 자리에 꼭 맞는 작은 그림
+  const st=$("stage"),g=new Image(),a=i.ar||1.5,h=Math.min(st.clientWidth/a,(st.clientHeight-8-dialH())*(a<1?.9:1));g.id="next";g.alt="";g.src=i.url||"";g.style.width=h*a+"px";g.style.height=h+"px";return g}
 async function load(item,to="adj",quiet){
   if(opening)return;
   let free;opening=new Promise(r=>free=r);
-  let o;const tell=()=>say("사진을 여는 중입니다…",true),slow=quiet&&setTimeout(tell,900);if(!quiet)tell();await rest();
-  try{await keepEdits();
+  let o,g;const tell=()=>say("사진을 여는 중입니다…",true),fast=quiet||item.url&&!$("gal").hidden,slow=fast&&setTimeout(tell,900);
+  const kept=keepEdits();if(!fast){tell();await rest()} // 앞 사진의 보정값은 이미 옮겨 담았으니, 보관이 끝나기를 기다리지 않는다
+  try{
+    if(fast&&!quiet){ // 목록에서 누르자마자 작은 그림을 제자리에 크게 보여 주고, 그동안 진짜 사진을 연다
+      release();takeEdit(item.edit);daubs=[];say("");$("gal").hidden=true;go(to);g=ghost(item);$("view").style.visibility="hidden";$("stage").append(g);await new Promise(r=>{requestAnimationFrame(()=>setTimeout(r));setTimeout(r,60)})}
+    await item.keeping;
     try{o=await bring(item)}catch(e){if(e.lost)throw e;release();await later(500);o=await bring(item,.5)}} // 메모리가 모자라거나 연결이 끊겼으면 비우고 한 번 더
   catch(e){release();if($("gal").hidden)setGal(true);
     if(e.lost)return say("이 앱에 보관한 원본을 찾지 못했습니다. 사진첩에서 다시 가져와 주세요.",true);
     if(item.saved&&!RAW.test(item.name))return say(`사진을 불러오지 못했습니다. 사진과 보정은 그대로 있으니, 앱을 완전히 닫았다가 다시 열어 주세요. (${e.name||""} ${String(e.message||"").slice(0,60)})`,true);
     return say(e.unread?"파일을 읽지 못했습니다. 카드 연결을 확인하고 다시 골라 주세요.":RAW.test(item.name)?"이 RAW 파일은 열 수 없습니다. 같은 사진의 JPG를 골라 주세요.":"이 사진은 열 수 없습니다. JPG나 PNG 사진을 골라 주세요.")}
-  finally{clearTimeout(slow);opening=null;free()}
-  $("gal").hidden=true;$("ed").inert=false;tab=to;$("dial").hidden=to!=="fix"&&to!=="crop";
-  status();render();say(o.info);go(to);return true;
+  finally{clearTimeout(slow);opening=null;free();if(!o){g?.remove();$("view").style.visibility=""}}
+  $("gal").hidden=true;$("ed").inert=false;status();go(to);render();$("view").style.visibility="";g?.remove();say(o.info);armPre();return true;
 }
 $("sel").onclick=()=>setPicking(!picking);
 /* 즐겨찾기: 사진 정보와 함께 이 앱 안에만 보관한다 */
@@ -460,8 +466,8 @@ function unswipe(){const v=$("view"),t=v.style.transform;if(!t)return;v.style.tr
 async function flip(dx){
   const i=neighbor(dx),v=$("view");if(!i){unswipe();return say(dx<0?"마지막 사진입니다.":"첫 번째 사진입니다.")}
   // 밀자마자 다음 사진의 작은 그림이 따라 들어오고, 그동안 진짜 사진을 연다
-  const st=$("stage"),far=(dx<0?1:-1)*(st.clientWidth+20),from=v.style.transform||"none",g=new Image(),a=i.ar||1.5,h=Math.min(st.clientWidth/a,(st.clientHeight-8)*(a<1?.9:1)),t={duration:calm.matches?0:150,easing:"ease-out",fill:"forwards"};
-  g.id="next";g.alt="";g.src=i.url||"";g.style.width=h*a+"px";g.style.height=h+"px";if(i.url)st.append(g);
+  const st=$("stage"),far=(dx<0?1:-1)*(st.clientWidth+20),from=v.style.transform||"none",g=ghost(i),t={duration:calm.matches?0:150,easing:"ease-out",fill:"forwards"};
+  if(i.url)st.append(g);
   const away=v.animate([{transform:from},{transform:`translateX(${-far}px)`}],t),come=g.animate([{transform:`translate(-50%,-50%) translateX(${far+(parseFloat(from.slice(11))||0)}px)`},{transform:"translate(-50%,-50%)"}],t);
   let ok;try{ok=await load(i,tab,true);if(ok&&i.url)await come.finished.catch(()=>{})}finally{away.cancel();v.style.transform="";g.remove()}
   if(ok){if($("msg").hidden){const r=reelNow();say(`${r.indexOf(now)+1} / ${r.length}`)}}

@@ -160,6 +160,9 @@ let clean=""; // 마지막으로 읽거나 보관한 보정값. 그대로면 다
 const stamp=()=>JSON.stringify([A,C,ratio,look,mode,turns,guides,base,crop,F,fixes.map(f=>[f.t,f.x,f.y,f.w,f.h,f.W,f.H])]);
 function keepEdits(){ // 지금 고치던 내용과 보정된 작은 그림을 남긴다. 보관했으면 true, 못 했으면 false
   if(!now||!src)return Promise.resolve();
+  const p=keep1();now.keeping=p;return p;
+}
+function keep1(){
   const i=now;compare(false);const key=stamp();if(i.saved&&key===clean)return Promise.resolve(true);renderPlain();i.edit=snap();const left=torn;
   const wait=[];i.edit.fixes=fixes.map(({t,x,y,w,h,W,H,ready})=>{const o={t,x,y,w,h,W,H};wait.push(ready.then(async b=>{o.blob=b;try{o.data=await b.arrayBuffer()}catch(e){}}));return o}).concat(left);
   return setThumb(i,small($("pic"))).then(()=>Promise.all(wait)).then(()=>{if(i.saved&&!i.gone&&files.includes(i))return store("readwrite",a=>{a.put(infoOf(i))}).then(()=>{if(now===i)clean=key;return true})}).catch(()=>false);
@@ -169,17 +172,19 @@ const drop=l=>store("readwrite",(a,f)=>{for(const i of l){a.delete(i.id);f.delet
 function setPrev(q){const k=Math.min(1,PREVIEW*q/Math.max(src.width,src.height));prevMul=q;
   prev=shrink(Math.max(1,Math.round(src.width*k)),Math.max(1,Math.round(src.height*k)));cache=whole=null}
 let torn=[]; // 읽지 못한 지운 자리. 버리지 않고 그대로 간직한다
-function release(){clean="";free(src);if(now)for(const f of fixes)f.px=null;now=src=prev=cache=whole=mini=exif=null;segs=null;fixes=[];past=[];kept=null} // 다음 사진을 열기 전에 앞 사진의 메모리를 비운다
+function release(){stopPre();early=null;clean="";free(src);if(now)for(const f of fixes)f.px=null;now=src=prev=cache=whole=mini=exif=null;segs=null;fixes=[];past=[];kept=null} // 다음 사진을 열기 전에 앞 사진의 메모리를 비운다
 function useSource(c){if(src!==c)free(src);src=c;zoom={k:1,x:0,y:0};view=null;daubs=[];setPrev(1);segs=null;guides=[];A=zeroA();mode="";mini=null}
 async function read(file){ // 사진 파일 → 그림, 돌릴 횟수, 촬영 정보
-  let info="",got=null,im,spin=1,buf;try{buf=await file.arrayBuffer()}catch(e){throw Object.assign(Error("read"),{unread:true})}
+  let info="",got=null,im,spin=1,buf;const soon=!RAW.test(file.name)&&!(/\.(hei[cf]|hif)$/i.test(file.name)&&!file.type)&&decode(file);if(soon)soon.catch(()=>{}); // 촬영 정보를 읽는 동안 그림도 함께 연다
+  try{buf=await file.arrayBuffer()}catch(e){throw Object.assign(Error("read"),{unread:true})}
   if(RAW.test(file.name)){
     const a=new Uint8Array(buf),j=biggestJpeg(a);
     if(j&&j.w*j.h>3e5){const part=buf.slice(j.i,j.end);try{im=await decode(new Blob([part],{type:"image/jpeg"}));got=readExif(part);if(!got?.orient)spin=rawOrient(a);info=`RAW 안에 든 JPG를 열었습니다 (${j.w}×${j.h}).`}catch(e){im=null}}
   }
-  if(!im){im=await decode(/\.(hei[cf]|hif)$/i.test(file.name)&&!file.type?new Blob([buf],{type:"image/heic"}):file);try{got=readExif(buf)}catch(e){}}
+  if(!im){im=await(soon||decode(new Blob([buf],{type:"image/heic"})));try{got=readExif(buf)}catch(e){}}
   return{im,got,info,spin:{3:2,6:1,8:3}[spin]||0};
 }
+function takeEdit(e){({A,C,ratio,look,mode,turns,guides,base,crop=null}=e?{...e,A:{...e.A},C:{...zeroC(),...e.C},guides:[...e.guides]}:{A:zeroA(),C:zeroC(),ratio:0,look:"원본",mode:"",turns:0,guides:[],base:null})}
 async function bring(item,tight=1){ // 사진과 그 사진의 보정 값을 작업대에 올린다. tight: 메모리가 모자랄 때 작업용 그림을 줄이는 정도
   release();const file=await fileOf(item);if(!file)throw Object.assign(Error("원본 없음"),{lost:true});
   const o=await read(file),im=o.im,w=im.naturalWidth,h=im.naturalHeight;o.dim=o.spin%2?{w:h,h:w}:{w,h};const k=Math.min(1,Math.sqrt(MAXPX*tight/(w*h)));
@@ -194,7 +199,7 @@ async function bring(item,tight=1){ // 사진과 그 사진의 보정 값을 작
     g.px=z.getImageData(g.x,g.y,g.w,g.h);z.drawImage(p,g.x,g.y,g.w,g.h);done.push(g)}
   to(e?.turns||0);
   useSource(c);fixes=done;torn=bad;if(bad.length)o.info=[o.info,`지운 자리 ${bad.length}곳은 불러오지 못했습니다. 그 자리는 다시 지워 주세요.`].filter(Boolean).join(" ");full=o.dim;now=item;exif=o.got;readShotAt();past=[];name=item.name.replace(/\.[^.]+$/,"")||"사진";
-  ({A,C,ratio,look,mode,turns,guides,base,crop=null}=e?{...e,A:{...e.A},C:{...zeroC(),...e.C},guides:[...e.guides]}:{A:zeroA(),C:zeroC(),ratio:0,look:"원본",mode:"",turns:0,guides:[],base:null});
+  takeEdit(e);
   const f=o.got?lens(o.got,c.width,c.height):0;lensKnown=!!f;F=e&&KEYS.some(k=>e.A[k])?e.F||.85:f||PHONE;clean=bad.length?"":stamp(); // 예전에 맞춰 둔 사진은 그때 값 그대로
   return o;
 }
